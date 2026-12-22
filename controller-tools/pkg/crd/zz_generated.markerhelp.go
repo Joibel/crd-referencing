@@ -68,6 +68,10 @@ func (Generator) Help() *markers.DefinitionHelp {
 				Summary: "omits the controller-gen version annotation from the generated CRD.",
 				Details: "When set, the controller-gen.kubebuilder.io/version annotation is not written\nto the CRD's metadata. This only affects that annotation; the generated schema\nis unchanged. Left unspecified, the default is false.",
 			},
+			"LocalRefs": {
+				Summary: "moves types that are used more than once into definitions, and",
+				Details: "refers to them with $ref. PROTOTYPE: no released Kubernetes accepts this.\n\nLeft unspecified, the default is false.",
+			},
 		},
 	}
 }

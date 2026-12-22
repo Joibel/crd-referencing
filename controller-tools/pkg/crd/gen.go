@@ -105,6 +105,12 @@ type Generator struct {
 	// to the CRD's metadata. This only affects that annotation; the generated schema
 	// is unchanged. Left unspecified, the default is false.
 	OmitToolVersion *bool `marker:",optional"`
+
+	// LocalRefs moves types that are used more than once into definitions, and
+	// refers to them with $ref. PROTOTYPE: no released Kubernetes accepts this.
+	//
+	// Left unspecified, the default is false.
+	LocalRefs *bool `marker:",optional"`
 }
 
 func (Generator) CheckFilter() loader.NodeFilter {
@@ -193,6 +199,13 @@ func (g Generator) Generate(ctx *genall.GenerationContext) error {
 
 		// Prevent the top level metadata for the CRD to be generate regardless of the intention in the arguments
 		FixTopLevelMetadata(crdRaw)
+
+		if g.LocalRefs != nil && *g.LocalRefs {
+			removeDescriptionFromMetadata(&crdRaw)
+			if err := parser.useLocalRefsInCRD(groupKind, &crdRaw, g.MaxDescLen); err != nil {
+				return err
+			}
+		}
 
 		versionedCRDs := make([]any, len(crdVersions))
 		for i, ver := range crdVersions {
