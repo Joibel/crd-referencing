@@ -1,0 +1,4040 @@
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.23.1-0.20261221124759-db957d134f7f+dirty
+  name: inferenceservices.serving.kserve.io
+spec:
+  group: serving.kserve.io
+  names:
+    kind: InferenceService
+    listKind: InferenceServiceList
+    plural: inferenceservices
+    shortNames:
+    - isvc
+    singular: inferenceservice
+  scope: Namespaced
+  versions:
+  - additionalPrinterColumns:
+    - jsonPath: .status.url
+      name: URL
+      type: string
+    - jsonPath: .status.conditions[?(@.type=='Ready')].status
+      name: Ready
+      type: string
+    - jsonPath: .status.components.predictor.traffic[?(@.tag=='prev')].percent
+      name: Prev
+      type: integer
+    - jsonPath: .status.components.predictor.traffic[?(@.latestRevision==true)].percent
+      name: Latest
+      type: integer
+    - jsonPath: .status.components.predictor.traffic[?(@.tag=='prev')].revisionName
+      name: PrevRolledoutRevision
+      type: string
+    - jsonPath: .status.components.predictor.traffic[?(@.latestRevision==true)].revisionName
+      name: LatestReadyRevision
+      type: string
+    - jsonPath: .metadata.creationTimestamp
+      name: Age
+      type: date
+    name: v1beta1
+    schema:
+      openAPIV3Schema:
+        definitions:
+          com.github.kserve.kserve.pkg.apis.serving.v1beta1.AutoScalingSpec:
+            properties:
+              behavior:
+                properties:
+                  scaleDown:
+                    $ref: '#/definitions/io.k8s.api.autoscaling.v2.HPAScalingRules'
+                  scaleUp:
+                    $ref: '#/definitions/io.k8s.api.autoscaling.v2.HPAScalingRules'
+                type: object
+              metrics:
+                items:
+                  properties:
+                    external:
+                      properties:
+                        authenticationRef:
+                          properties:
+                            authModes:
+                              type: string
+                            authenticationRef:
+                              properties:
+                                name:
+                                  type: string
+                              required:
+                              - name
+                              type: object
+                          required:
+                          - authenticationRef
+                          type: object
+                        metric:
+                          properties:
+                            backend:
+                              enum:
+                              - prometheus
+                              - graphite
+                              type: string
+                            namespace:
+                              type: string
+                            query:
+                              type: string
+                            serverAddress:
+                              type: string
+                          type: object
+                        target:
+                          $ref: '#/definitions/com.github.kserve.kserve.pkg.apis.serving.v1beta1.MetricTarget'
+                      required:
+                      - metric
+                      - target
+                      type: object
+                    podmetric:
+                      properties:
+                        metric:
+                          properties:
+                            backend:
+                              enum:
+                              - opentelemetry
+                              type: string
+                            metricNames:
+                              items:
+                                type: string
+                              type: array
+                            operationOverTime:
+                              type: string
+                            query:
+                              type: string
+                            serverAddress:
+                              type: string
+                          type: object
+                        target:
+                          $ref: '#/definitions/com.github.kserve.kserve.pkg.apis.serving.v1beta1.MetricTarget'
+                      required:
+                      - metric
+                      - target
+                      type: object
+                    resource:
+                      properties:
+                        name:
+                          enum:
+                          - cpu
+                          - memory
+                          type: string
+                        target:
+                          $ref: '#/definitions/com.github.kserve.kserve.pkg.apis.serving.v1beta1.MetricTarget'
+                      required:
+                      - name
+                      - target
+                      type: object
+                    type:
+                      enum:
+                      - Resource
+                      - External
+                      - PodMetric
+                      type: string
+                  required:
+                  - type
+                  type: object
+                type: array
+            type: object
+          com.github.kserve.kserve.pkg.apis.serving.v1beta1.Batcher:
+            properties:
+              maxBatchSize:
+                type: integer
+              maxLatency:
+                type: integer
+              timeout:
+                type: integer
+            type: object
+          com.github.kserve.kserve.pkg.apis.serving.v1beta1.ConfidentialSpec:
+            properties:
+              enabled:
+                type: boolean
+              resourceId:
+                type: string
+            required:
+            - enabled
+            type: object
+          com.github.kserve.kserve.pkg.apis.serving.v1beta1.LoggerSpec:
+            properties:
+              batchInterval:
+                type: string
+              batchSize:
+                type: integer
+              marshallerUrl:
+                type: string
+              metadataAnnotations:
+                items:
+                  type: string
+                type: array
+              metadataHeaders:
+                items:
+                  type: string
+                type: array
+              mode:
+                enum:
+                - all
+                - request
+                - response
+                type: string
+              storage:
+                properties:
+                  key:
+                    type: string
+                  parameters:
+                    additionalProperties:
+                      type: string
+                    type: object
+                  path:
+                    type: string
+                  serviceAccountName:
+                    type: string
+                type: object
+              url:
+                type: string
+            type: object
+          com.github.kserve.kserve.pkg.apis.serving.v1beta1.MetricTarget:
+            properties:
+              averageUtilization:
+                format: int32
+                type: integer
+              averageValue:
+                anyOf:
+                - type: integer
+                - type: string
+                pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
+                x-kubernetes-int-or-string: true
+              type:
+                enum:
+                - Utilization
+                - Value
+                - AverageValue
+                type: string
+              value:
+                anyOf:
+                - type: integer
+                - type: string
+                pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
+                x-kubernetes-int-or-string: true
+            type: object
+          com.github.kserve.kserve.pkg.apis.serving.v1beta1.ModelStatus:
+            properties:
+              copies:
+                properties:
+                  failedCopies:
+                    default: 0
+                    type: integer
+                  totalCopies:
+                    type: integer
+                required:
+                - failedCopies
+                type: object
+              lastFailureInfo:
+                properties:
+                  exitCode:
+                    format: int32
+                    type: integer
+                  location:
+                    type: string
+                  message:
+                    type: string
+                  modelRevisionName:
+                    type: string
+                  reason:
+                    enum:
+                    - ModelLoadFailed
+                    - RuntimeUnhealthy
+                    - RuntimeDisabled
+                    - NoSupportingRuntime
+                    - RuntimeNotRecognized
+                    - InvalidPredictorSpec
+                    type: string
+                  time:
+                    format: date-time
+                    type: string
+                type: object
+              states:
+                properties:
+                  activeModelState:
+                    default: Pending
+                    enum:
+                    - ""
+                    - Pending
+                    - Standby
+                    - Loading
+                    - Loaded
+                    - FailedToLoad
+                    type: string
+                  targetModelState:
+                    default: ""
+                    enum:
+                    - ""
+                    - Pending
+                    - Standby
+                    - Loading
+                    - Loaded
+                    - FailedToLoad
+                    type: string
+                required:
+                - activeModelState
+                type: object
+              transitionStatus:
+                default: UpToDate
+                enum:
+                - ""
+                - UpToDate
+                - InProgress
+                - BlockedByFailedLoad
+                - InvalidSpec
+                type: string
+            required:
+            - transitionStatus
+            type: object
+          com.github.kserve.kserve.pkg.apis.serving.v1beta1.ModelStorageSpec:
+            properties:
+              key:
+                type: string
+              parameters:
+                additionalProperties:
+                  type: string
+                type: object
+              path:
+                type: string
+              schemaPath:
+                type: string
+            type: object
+          com.github.kserve.kserve.pkg.apis.serving.v1beta1.PredictorSpec:
+            properties:
+              activeDeadlineSeconds:
+                format: int64
+                type: integer
+              affinity:
+                $ref: '#/definitions/io.k8s.api.core.v1.Affinity'
+              annotations:
+                additionalProperties:
+                  type: string
+                type: object
+              autoScaling:
+                $ref: '#/definitions/com.github.kserve.kserve.pkg.apis.serving.v1beta1.AutoScalingSpec'
+              automountServiceAccountToken:
+                type: boolean
+              batcher:
+                $ref: '#/definitions/com.github.kserve.kserve.pkg.apis.serving.v1beta1.Batcher'
+              canaryTrafficPercent:
+                format: int64
+                type: integer
+              containerConcurrency:
+                format: int64
+                type: integer
+              containers:
+                items:
+                  $ref: '#/definitions/io.k8s.api.core.v1.Container'
+                type: array
+              deploymentStrategy:
+                $ref: '#/definitions/io.k8s.api.apps.v1.DeploymentStrategy'
+              dnsConfig:
+                $ref: '#/definitions/io.k8s.api.core.v1.PodDNSConfig'
+              dnsPolicy:
+                type: string
+              enableServiceLinks:
+                type: boolean
+              ephemeralContainers:
+                items:
+                  $ref: '#/definitions/io.k8s.api.core.v1.EphemeralContainer'
+                type: array
+              hostAliases:
+                items:
+                  $ref: '#/definitions/io.k8s.api.core.v1.HostAlias'
+                type: array
+              hostIPC:
+                type: boolean
+              hostNetwork:
+                type: boolean
+              hostPID:
+                type: boolean
+              hostUsers:
+                type: boolean
+              hostname:
+                type: string
+              hostnameOverride:
+                type: string
+              huggingface:
+                properties:
+                  args:
+                    items:
+                      type: string
+                    type: array
+                    x-kubernetes-list-type: atomic
+                  command:
+                    items:
+                      type: string
+                    type: array
+                    x-kubernetes-list-type: atomic
+                  confidential:
+                    $ref: '#/definitions/com.github.kserve.kserve.pkg.apis.serving.v1beta1.ConfidentialSpec'
+                  env:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.EnvVar'
+                    type: array
+                    x-kubernetes-list-map-keys:
+                    - name
+                    x-kubernetes-list-type: map
+                  envFrom:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.EnvFromSource'
+                    type: array
+                    x-kubernetes-list-type: atomic
+                  image:
+                    type: string
+                  imagePullPolicy:
+                    type: string
+                  lifecycle:
+                    $ref: '#/definitions/io.k8s.api.core.v1.Lifecycle'
+                  livenessProbe:
+                    $ref: '#/definitions/io.k8s.api.core.v1.Probe'
+                  name:
+                    type: string
+                  ports:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.ContainerPort'
+                    type: array
+                    x-kubernetes-list-map-keys:
+                    - containerPort
+                    - protocol
+                    x-kubernetes-list-type: map
+                  protocolVersion:
+                    type: string
+                  readinessProbe:
+                    $ref: '#/definitions/io.k8s.api.core.v1.Probe'
+                  resizePolicy:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.ContainerResizePolicy'
+                    type: array
+                    x-kubernetes-list-type: atomic
+                  resources:
+                    $ref: '#/definitions/io.k8s.api.core.v1.ResourceRequirements'
+                  restartPolicy:
+                    type: string
+                  restartPolicyRules:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.ContainerRestartRule'
+                    type: array
+                    x-kubernetes-list-type: atomic
+                  runtimeVersion:
+                    type: string
+                  securityContext:
+                    $ref: '#/definitions/io.k8s.api.core.v1.SecurityContext'
+                  startupProbe:
+                    $ref: '#/definitions/io.k8s.api.core.v1.Probe'
+                  stdin:
+                    type: boolean
+                  stdinOnce:
+                    type: boolean
+                  storage:
+                    $ref: '#/definitions/com.github.kserve.kserve.pkg.apis.serving.v1beta1.ModelStorageSpec'
+                  storageUri:
+                    type: string
+                  terminationMessagePath:
+                    type: string
+                  terminationMessagePolicy:
+                    type: string
+                  tty:
+                    type: boolean
+                  volumeDevices:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.VolumeDevice'
+                    type: array
+                    x-kubernetes-list-map-keys:
+                    - devicePath
+                    x-kubernetes-list-type: map
+                  volumeMounts:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.VolumeMount'
+                    type: array
+                    x-kubernetes-list-map-keys:
+                    - mountPath
+                    x-kubernetes-list-type: map
+                  workingDir:
+                    type: string
+                required:
+                - name
+                type: object
+              imagePullSecrets:
+                items:
+                  $ref: '#/definitions/io.k8s.api.core.v1.LocalObjectReference'
+                type: array
+              initContainers:
+                items:
+                  $ref: '#/definitions/io.k8s.api.core.v1.Container'
+                type: array
+              labels:
+                additionalProperties:
+                  type: string
+                type: object
+              lightgbm:
+                properties:
+                  args:
+                    items:
+                      type: string
+                    type: array
+                    x-kubernetes-list-type: atomic
+                  command:
+                    items:
+                      type: string
+                    type: array
+                    x-kubernetes-list-type: atomic
+                  confidential:
+                    $ref: '#/definitions/com.github.kserve.kserve.pkg.apis.serving.v1beta1.ConfidentialSpec'
+                  env:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.EnvVar'
+                    type: array
+                    x-kubernetes-list-map-keys:
+                    - name
+                    x-kubernetes-list-type: map
+                  envFrom:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.EnvFromSource'
+                    type: array
+                    x-kubernetes-list-type: atomic
+                  image:
+                    type: string
+                  imagePullPolicy:
+                    type: string
+                  lifecycle:
+                    $ref: '#/definitions/io.k8s.api.core.v1.Lifecycle'
+                  livenessProbe:
+                    $ref: '#/definitions/io.k8s.api.core.v1.Probe'
+                  name:
+                    type: string
+                  ports:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.ContainerPort'
+                    type: array
+                    x-kubernetes-list-map-keys:
+                    - containerPort
+                    - protocol
+                    x-kubernetes-list-type: map
+                  protocolVersion:
+                    type: string
+                  readinessProbe:
+                    $ref: '#/definitions/io.k8s.api.core.v1.Probe'
+                  resizePolicy:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.ContainerResizePolicy'
+                    type: array
+                    x-kubernetes-list-type: atomic
+                  resources:
+                    $ref: '#/definitions/io.k8s.api.core.v1.ResourceRequirements'
+                  restartPolicy:
+                    type: string
+                  restartPolicyRules:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.ContainerRestartRule'
+                    type: array
+                    x-kubernetes-list-type: atomic
+                  runtimeVersion:
+                    type: string
+                  securityContext:
+                    $ref: '#/definitions/io.k8s.api.core.v1.SecurityContext'
+                  startupProbe:
+                    $ref: '#/definitions/io.k8s.api.core.v1.Probe'
+                  stdin:
+                    type: boolean
+                  stdinOnce:
+                    type: boolean
+                  storage:
+                    $ref: '#/definitions/com.github.kserve.kserve.pkg.apis.serving.v1beta1.ModelStorageSpec'
+                  storageUri:
+                    type: string
+                  terminationMessagePath:
+                    type: string
+                  terminationMessagePolicy:
+                    type: string
+                  tty:
+                    type: boolean
+                  volumeDevices:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.VolumeDevice'
+                    type: array
+                    x-kubernetes-list-map-keys:
+                    - devicePath
+                    x-kubernetes-list-type: map
+                  volumeMounts:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.VolumeMount'
+                    type: array
+                    x-kubernetes-list-map-keys:
+                    - mountPath
+                    x-kubernetes-list-type: map
+                  workingDir:
+                    type: string
+                required:
+                - name
+                type: object
+              logger:
+                $ref: '#/definitions/com.github.kserve.kserve.pkg.apis.serving.v1beta1.LoggerSpec'
+              maxReplicas:
+                format: int32
+                type: integer
+              minReplicas:
+                format: int32
+                type: integer
+              model:
+                properties:
+                  args:
+                    items:
+                      type: string
+                    type: array
+                    x-kubernetes-list-type: atomic
+                  command:
+                    items:
+                      type: string
+                    type: array
+                    x-kubernetes-list-type: atomic
+                  confidential:
+                    $ref: '#/definitions/com.github.kserve.kserve.pkg.apis.serving.v1beta1.ConfidentialSpec'
+                  env:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.EnvVar'
+                    type: array
+                    x-kubernetes-list-map-keys:
+                    - name
+                    x-kubernetes-list-type: map
+                  envFrom:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.EnvFromSource'
+                    type: array
+                    x-kubernetes-list-type: atomic
+                  image:
+                    type: string
+                  imagePullPolicy:
+                    type: string
+                  lifecycle:
+                    $ref: '#/definitions/io.k8s.api.core.v1.Lifecycle'
+                  livenessProbe:
+                    $ref: '#/definitions/io.k8s.api.core.v1.Probe'
+                  modelFormat:
+                    properties:
+                      name:
+                        type: string
+                      version:
+                        type: string
+                    required:
+                    - name
+                    type: object
+                  name:
+                    type: string
+                  ports:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.ContainerPort'
+                    type: array
+                    x-kubernetes-list-map-keys:
+                    - containerPort
+                    - protocol
+                    x-kubernetes-list-type: map
+                  protocolVersion:
+                    type: string
+                  readinessProbe:
+                    $ref: '#/definitions/io.k8s.api.core.v1.Probe'
+                  resizePolicy:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.ContainerResizePolicy'
+                    type: array
+                    x-kubernetes-list-type: atomic
+                  resources:
+                    $ref: '#/definitions/io.k8s.api.core.v1.ResourceRequirements'
+                  restartPolicy:
+                    type: string
+                  restartPolicyRules:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.ContainerRestartRule'
+                    type: array
+                    x-kubernetes-list-type: atomic
+                  runtime:
+                    type: string
+                  runtimeVersion:
+                    type: string
+                  securityContext:
+                    $ref: '#/definitions/io.k8s.api.core.v1.SecurityContext'
+                  startupProbe:
+                    $ref: '#/definitions/io.k8s.api.core.v1.Probe'
+                  stdin:
+                    type: boolean
+                  stdinOnce:
+                    type: boolean
+                  storage:
+                    $ref: '#/definitions/com.github.kserve.kserve.pkg.apis.serving.v1beta1.ModelStorageSpec'
+                  storageUri:
+                    type: string
+                  terminationMessagePath:
+                    type: string
+                  terminationMessagePolicy:
+                    type: string
+                  tty:
+                    type: boolean
+                  volumeDevices:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.VolumeDevice'
+                    type: array
+                    x-kubernetes-list-map-keys:
+                    - devicePath
+                    x-kubernetes-list-type: map
+                  volumeMounts:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.VolumeMount'
+                    type: array
+                    x-kubernetes-list-map-keys:
+                    - mountPath
+                    x-kubernetes-list-type: map
+                  workingDir:
+                    type: string
+                required:
+                - modelFormat
+                - name
+                type: object
+              name:
+                pattern: ^[a-z]([-a-z0-9]*[a-z0-9])?$
+                type: string
+              nodeName:
+                type: string
+              nodeSelector:
+                additionalProperties:
+                  type: string
+                type: object
+                x-kubernetes-map-type: atomic
+              onnx:
+                properties:
+                  args:
+                    items:
+                      type: string
+                    type: array
+                    x-kubernetes-list-type: atomic
+                  command:
+                    items:
+                      type: string
+                    type: array
+                    x-kubernetes-list-type: atomic
+                  confidential:
+                    $ref: '#/definitions/com.github.kserve.kserve.pkg.apis.serving.v1beta1.ConfidentialSpec'
+                  env:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.EnvVar'
+                    type: array
+                    x-kubernetes-list-map-keys:
+                    - name
+                    x-kubernetes-list-type: map
+                  envFrom:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.EnvFromSource'
+                    type: array
+                    x-kubernetes-list-type: atomic
+                  image:
+                    type: string
+                  imagePullPolicy:
+                    type: string
+                  lifecycle:
+                    $ref: '#/definitions/io.k8s.api.core.v1.Lifecycle'
+                  livenessProbe:
+                    $ref: '#/definitions/io.k8s.api.core.v1.Probe'
+                  name:
+                    type: string
+                  ports:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.ContainerPort'
+                    type: array
+                    x-kubernetes-list-map-keys:
+                    - containerPort
+                    - protocol
+                    x-kubernetes-list-type: map
+                  protocolVersion:
+                    type: string
+                  readinessProbe:
+                    $ref: '#/definitions/io.k8s.api.core.v1.Probe'
+                  resizePolicy:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.ContainerResizePolicy'
+                    type: array
+                    x-kubernetes-list-type: atomic
+                  resources:
+                    $ref: '#/definitions/io.k8s.api.core.v1.ResourceRequirements'
+                  restartPolicy:
+                    type: string
+                  restartPolicyRules:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.ContainerRestartRule'
+                    type: array
+                    x-kubernetes-list-type: atomic
+                  runtimeVersion:
+                    type: string
+                  securityContext:
+                    $ref: '#/definitions/io.k8s.api.core.v1.SecurityContext'
+                  startupProbe:
+                    $ref: '#/definitions/io.k8s.api.core.v1.Probe'
+                  stdin:
+                    type: boolean
+                  stdinOnce:
+                    type: boolean
+                  storage:
+                    $ref: '#/definitions/com.github.kserve.kserve.pkg.apis.serving.v1beta1.ModelStorageSpec'
+                  storageUri:
+                    type: string
+                  terminationMessagePath:
+                    type: string
+                  terminationMessagePolicy:
+                    type: string
+                  tty:
+                    type: boolean
+                  volumeDevices:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.VolumeDevice'
+                    type: array
+                    x-kubernetes-list-map-keys:
+                    - devicePath
+                    x-kubernetes-list-type: map
+                  volumeMounts:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.VolumeMount'
+                    type: array
+                    x-kubernetes-list-map-keys:
+                    - mountPath
+                    x-kubernetes-list-type: map
+                  workingDir:
+                    type: string
+                required:
+                - name
+                type: object
+              os:
+                properties:
+                  name:
+                    type: string
+                required:
+                - name
+                type: object
+              overhead:
+                $ref: '#/definitions/io.k8s.api.core.v1.ResourceList'
+              paddle:
+                properties:
+                  args:
+                    items:
+                      type: string
+                    type: array
+                    x-kubernetes-list-type: atomic
+                  command:
+                    items:
+                      type: string
+                    type: array
+                    x-kubernetes-list-type: atomic
+                  confidential:
+                    $ref: '#/definitions/com.github.kserve.kserve.pkg.apis.serving.v1beta1.ConfidentialSpec'
+                  env:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.EnvVar'
+                    type: array
+                    x-kubernetes-list-map-keys:
+                    - name
+                    x-kubernetes-list-type: map
+                  envFrom:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.EnvFromSource'
+                    type: array
+                    x-kubernetes-list-type: atomic
+                  image:
+                    type: string
+                  imagePullPolicy:
+                    type: string
+                  lifecycle:
+                    $ref: '#/definitions/io.k8s.api.core.v1.Lifecycle'
+                  livenessProbe:
+                    $ref: '#/definitions/io.k8s.api.core.v1.Probe'
+                  name:
+                    type: string
+                  ports:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.ContainerPort'
+                    type: array
+                    x-kubernetes-list-map-keys:
+                    - containerPort
+                    - protocol
+                    x-kubernetes-list-type: map
+                  protocolVersion:
+                    type: string
+                  readinessProbe:
+                    $ref: '#/definitions/io.k8s.api.core.v1.Probe'
+                  resizePolicy:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.ContainerResizePolicy'
+                    type: array
+                    x-kubernetes-list-type: atomic
+                  resources:
+                    $ref: '#/definitions/io.k8s.api.core.v1.ResourceRequirements'
+                  restartPolicy:
+                    type: string
+                  restartPolicyRules:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.ContainerRestartRule'
+                    type: array
+                    x-kubernetes-list-type: atomic
+                  runtimeVersion:
+                    type: string
+                  securityContext:
+                    $ref: '#/definitions/io.k8s.api.core.v1.SecurityContext'
+                  startupProbe:
+                    $ref: '#/definitions/io.k8s.api.core.v1.Probe'
+                  stdin:
+                    type: boolean
+                  stdinOnce:
+                    type: boolean
+                  storage:
+                    $ref: '#/definitions/com.github.kserve.kserve.pkg.apis.serving.v1beta1.ModelStorageSpec'
+                  storageUri:
+                    type: string
+                  terminationMessagePath:
+                    type: string
+                  terminationMessagePolicy:
+                    type: string
+                  tty:
+                    type: boolean
+                  volumeDevices:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.VolumeDevice'
+                    type: array
+                    x-kubernetes-list-map-keys:
+                    - devicePath
+                    x-kubernetes-list-type: map
+                  volumeMounts:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.VolumeMount'
+                    type: array
+                    x-kubernetes-list-map-keys:
+                    - mountPath
+                    x-kubernetes-list-type: map
+                  workingDir:
+                    type: string
+                required:
+                - name
+                type: object
+              pmml:
+                properties:
+                  args:
+                    items:
+                      type: string
+                    type: array
+                    x-kubernetes-list-type: atomic
+                  command:
+                    items:
+                      type: string
+                    type: array
+                    x-kubernetes-list-type: atomic
+                  confidential:
+                    $ref: '#/definitions/com.github.kserve.kserve.pkg.apis.serving.v1beta1.ConfidentialSpec'
+                  env:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.EnvVar'
+                    type: array
+                    x-kubernetes-list-map-keys:
+                    - name
+                    x-kubernetes-list-type: map
+                  envFrom:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.EnvFromSource'
+                    type: array
+                    x-kubernetes-list-type: atomic
+                  image:
+                    type: string
+                  imagePullPolicy:
+                    type: string
+                  lifecycle:
+                    $ref: '#/definitions/io.k8s.api.core.v1.Lifecycle'
+                  livenessProbe:
+                    $ref: '#/definitions/io.k8s.api.core.v1.Probe'
+                  name:
+                    type: string
+                  ports:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.ContainerPort'
+                    type: array
+                    x-kubernetes-list-map-keys:
+                    - containerPort
+                    - protocol
+                    x-kubernetes-list-type: map
+                  protocolVersion:
+                    type: string
+                  readinessProbe:
+                    $ref: '#/definitions/io.k8s.api.core.v1.Probe'
+                  resizePolicy:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.ContainerResizePolicy'
+                    type: array
+                    x-kubernetes-list-type: atomic
+                  resources:
+                    $ref: '#/definitions/io.k8s.api.core.v1.ResourceRequirements'
+                  restartPolicy:
+                    type: string
+                  restartPolicyRules:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.ContainerRestartRule'
+                    type: array
+                    x-kubernetes-list-type: atomic
+                  runtimeVersion:
+                    type: string
+                  securityContext:
+                    $ref: '#/definitions/io.k8s.api.core.v1.SecurityContext'
+                  startupProbe:
+                    $ref: '#/definitions/io.k8s.api.core.v1.Probe'
+                  stdin:
+                    type: boolean
+                  stdinOnce:
+                    type: boolean
+                  storage:
+                    $ref: '#/definitions/com.github.kserve.kserve.pkg.apis.serving.v1beta1.ModelStorageSpec'
+                  storageUri:
+                    type: string
+                  terminationMessagePath:
+                    type: string
+                  terminationMessagePolicy:
+                    type: string
+                  tty:
+                    type: boolean
+                  volumeDevices:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.VolumeDevice'
+                    type: array
+                    x-kubernetes-list-map-keys:
+                    - devicePath
+                    x-kubernetes-list-type: map
+                  volumeMounts:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.VolumeMount'
+                    type: array
+                    x-kubernetes-list-map-keys:
+                    - mountPath
+                    x-kubernetes-list-type: map
+                  workingDir:
+                    type: string
+                required:
+                - name
+                type: object
+              preemptionPolicy:
+                type: string
+              priority:
+                format: int32
+                type: integer
+              priorityClassName:
+                type: string
+              pytorch:
+                properties:
+                  args:
+                    items:
+                      type: string
+                    type: array
+                    x-kubernetes-list-type: atomic
+                  command:
+                    items:
+                      type: string
+                    type: array
+                    x-kubernetes-list-type: atomic
+                  confidential:
+                    $ref: '#/definitions/com.github.kserve.kserve.pkg.apis.serving.v1beta1.ConfidentialSpec'
+                  env:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.EnvVar'
+                    type: array
+                    x-kubernetes-list-map-keys:
+                    - name
+                    x-kubernetes-list-type: map
+                  envFrom:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.EnvFromSource'
+                    type: array
+                    x-kubernetes-list-type: atomic
+                  image:
+                    type: string
+                  imagePullPolicy:
+                    type: string
+                  lifecycle:
+                    $ref: '#/definitions/io.k8s.api.core.v1.Lifecycle'
+                  livenessProbe:
+                    $ref: '#/definitions/io.k8s.api.core.v1.Probe'
+                  name:
+                    type: string
+                  ports:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.ContainerPort'
+                    type: array
+                    x-kubernetes-list-map-keys:
+                    - containerPort
+                    - protocol
+                    x-kubernetes-list-type: map
+                  protocolVersion:
+                    type: string
+                  readinessProbe:
+                    $ref: '#/definitions/io.k8s.api.core.v1.Probe'
+                  resizePolicy:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.ContainerResizePolicy'
+                    type: array
+                    x-kubernetes-list-type: atomic
+                  resources:
+                    $ref: '#/definitions/io.k8s.api.core.v1.ResourceRequirements'
+                  restartPolicy:
+                    type: string
+                  restartPolicyRules:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.ContainerRestartRule'
+                    type: array
+                    x-kubernetes-list-type: atomic
+                  runtimeVersion:
+                    type: string
+                  securityContext:
+                    $ref: '#/definitions/io.k8s.api.core.v1.SecurityContext'
+                  startupProbe:
+                    $ref: '#/definitions/io.k8s.api.core.v1.Probe'
+                  stdin:
+                    type: boolean
+                  stdinOnce:
+                    type: boolean
+                  storage:
+                    $ref: '#/definitions/com.github.kserve.kserve.pkg.apis.serving.v1beta1.ModelStorageSpec'
+                  storageUri:
+                    type: string
+                  terminationMessagePath:
+                    type: string
+                  terminationMessagePolicy:
+                    type: string
+                  tty:
+                    type: boolean
+                  volumeDevices:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.VolumeDevice'
+                    type: array
+                    x-kubernetes-list-map-keys:
+                    - devicePath
+                    x-kubernetes-list-type: map
+                  volumeMounts:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.VolumeMount'
+                    type: array
+                    x-kubernetes-list-map-keys:
+                    - mountPath
+                    x-kubernetes-list-type: map
+                  workingDir:
+                    type: string
+                required:
+                - name
+                type: object
+              readinessGates:
+                items:
+                  properties:
+                    conditionType:
+                      type: string
+                  required:
+                  - conditionType
+                  type: object
+                type: array
+              resourceClaims:
+                items:
+                  $ref: '#/definitions/io.k8s.api.core.v1.PodResourceClaim'
+                type: array
+                x-kubernetes-list-map-keys:
+                - name
+                x-kubernetes-list-type: map
+              resources:
+                $ref: '#/definitions/io.k8s.api.core.v1.ResourceRequirements'
+              restartPolicy:
+                type: string
+              runtimeClassName:
+                type: string
+              scaleMetric:
+                enum:
+                - cpu
+                - memory
+                - concurrency
+                - rps
+                type: string
+              scaleMetricType:
+                enum:
+                - Utilization
+                - Value
+                - AverageValue
+                type: string
+              scaleTarget:
+                format: int32
+                type: integer
+              schedulerName:
+                type: string
+              schedulingGates:
+                items:
+                  properties:
+                    name:
+                      type: string
+                  required:
+                  - name
+                  type: object
+                type: array
+                x-kubernetes-list-map-keys:
+                - name
+                x-kubernetes-list-type: map
+              schedulingGroup:
+                properties:
+                  podGroupName:
+                    type: string
+                type: object
+              securityContext:
+                $ref: '#/definitions/io.k8s.api.core.v1.PodSecurityContext'
+              serviceAccount:
+                type: string
+              serviceAccountName:
+                type: string
+              setHostnameAsFQDN:
+                type: boolean
+              shareProcessNamespace:
+                type: boolean
+              sklearn:
+                properties:
+                  args:
+                    items:
+                      type: string
+                    type: array
+                    x-kubernetes-list-type: atomic
+                  command:
+                    items:
+                      type: string
+                    type: array
+                    x-kubernetes-list-type: atomic
+                  confidential:
+                    $ref: '#/definitions/com.github.kserve.kserve.pkg.apis.serving.v1beta1.ConfidentialSpec'
+                  env:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.EnvVar'
+                    type: array
+                    x-kubernetes-list-map-keys:
+                    - name
+                    x-kubernetes-list-type: map
+                  envFrom:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.EnvFromSource'
+                    type: array
+                    x-kubernetes-list-type: atomic
+                  image:
+                    type: string
+                  imagePullPolicy:
+                    type: string
+                  lifecycle:
+                    $ref: '#/definitions/io.k8s.api.core.v1.Lifecycle'
+                  livenessProbe:
+                    $ref: '#/definitions/io.k8s.api.core.v1.Probe'
+                  name:
+                    type: string
+                  ports:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.ContainerPort'
+                    type: array
+                    x-kubernetes-list-map-keys:
+                    - containerPort
+                    - protocol
+                    x-kubernetes-list-type: map
+                  protocolVersion:
+                    type: string
+                  readinessProbe:
+                    $ref: '#/definitions/io.k8s.api.core.v1.Probe'
+                  resizePolicy:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.ContainerResizePolicy'
+                    type: array
+                    x-kubernetes-list-type: atomic
+                  resources:
+                    $ref: '#/definitions/io.k8s.api.core.v1.ResourceRequirements'
+                  restartPolicy:
+                    type: string
+                  restartPolicyRules:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.ContainerRestartRule'
+                    type: array
+                    x-kubernetes-list-type: atomic
+                  runtimeVersion:
+                    type: string
+                  securityContext:
+                    $ref: '#/definitions/io.k8s.api.core.v1.SecurityContext'
+                  startupProbe:
+                    $ref: '#/definitions/io.k8s.api.core.v1.Probe'
+                  stdin:
+                    type: boolean
+                  stdinOnce:
+                    type: boolean
+                  storage:
+                    $ref: '#/definitions/com.github.kserve.kserve.pkg.apis.serving.v1beta1.ModelStorageSpec'
+                  storageUri:
+                    type: string
+                  terminationMessagePath:
+                    type: string
+                  terminationMessagePolicy:
+                    type: string
+                  tty:
+                    type: boolean
+                  volumeDevices:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.VolumeDevice'
+                    type: array
+                    x-kubernetes-list-map-keys:
+                    - devicePath
+                    x-kubernetes-list-type: map
+                  volumeMounts:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.VolumeMount'
+                    type: array
+                    x-kubernetes-list-map-keys:
+                    - mountPath
+                    x-kubernetes-list-type: map
+                  workingDir:
+                    type: string
+                required:
+                - name
+                type: object
+              storageContainerName:
+                type: string
+              storageUris:
+                items:
+                  properties:
+                    mountPath:
+                      default: /mnt/models
+                      maxLength: 255
+                      pattern: ^/.*
+                      type: string
+                    uri:
+                      minLength: 1
+                      type: string
+                  required:
+                  - uri
+                  type: object
+                minItems: 1
+                type: array
+                x-kubernetes-list-type: atomic
+              subdomain:
+                type: string
+              tensorflow:
+                properties:
+                  args:
+                    items:
+                      type: string
+                    type: array
+                    x-kubernetes-list-type: atomic
+                  command:
+                    items:
+                      type: string
+                    type: array
+                    x-kubernetes-list-type: atomic
+                  confidential:
+                    $ref: '#/definitions/com.github.kserve.kserve.pkg.apis.serving.v1beta1.ConfidentialSpec'
+                  env:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.EnvVar'
+                    type: array
+                    x-kubernetes-list-map-keys:
+                    - name
+                    x-kubernetes-list-type: map
+                  envFrom:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.EnvFromSource'
+                    type: array
+                    x-kubernetes-list-type: atomic
+                  image:
+                    type: string
+                  imagePullPolicy:
+                    type: string
+                  lifecycle:
+                    $ref: '#/definitions/io.k8s.api.core.v1.Lifecycle'
+                  livenessProbe:
+                    $ref: '#/definitions/io.k8s.api.core.v1.Probe'
+                  name:
+                    type: string
+                  ports:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.ContainerPort'
+                    type: array
+                    x-kubernetes-list-map-keys:
+                    - containerPort
+                    - protocol
+                    x-kubernetes-list-type: map
+                  protocolVersion:
+                    type: string
+                  readinessProbe:
+                    $ref: '#/definitions/io.k8s.api.core.v1.Probe'
+                  resizePolicy:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.ContainerResizePolicy'
+                    type: array
+                    x-kubernetes-list-type: atomic
+                  resources:
+                    $ref: '#/definitions/io.k8s.api.core.v1.ResourceRequirements'
+                  restartPolicy:
+                    type: string
+                  restartPolicyRules:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.ContainerRestartRule'
+                    type: array
+                    x-kubernetes-list-type: atomic
+                  runtimeVersion:
+                    type: string
+                  securityContext:
+                    $ref: '#/definitions/io.k8s.api.core.v1.SecurityContext'
+                  startupProbe:
+                    $ref: '#/definitions/io.k8s.api.core.v1.Probe'
+                  stdin:
+                    type: boolean
+                  stdinOnce:
+                    type: boolean
+                  storage:
+                    $ref: '#/definitions/com.github.kserve.kserve.pkg.apis.serving.v1beta1.ModelStorageSpec'
+                  storageUri:
+                    type: string
+                  terminationMessagePath:
+                    type: string
+                  terminationMessagePolicy:
+                    type: string
+                  tty:
+                    type: boolean
+                  volumeDevices:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.VolumeDevice'
+                    type: array
+                    x-kubernetes-list-map-keys:
+                    - devicePath
+                    x-kubernetes-list-type: map
+                  volumeMounts:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.VolumeMount'
+                    type: array
+                    x-kubernetes-list-map-keys:
+                    - mountPath
+                    x-kubernetes-list-type: map
+                  workingDir:
+                    type: string
+                required:
+                - name
+                type: object
+              terminationGracePeriodSeconds:
+                format: int64
+                type: integer
+              timeout:
+                format: int64
+                type: integer
+              tolerations:
+                items:
+                  $ref: '#/definitions/io.k8s.api.core.v1.Toleration'
+                type: array
+              topologySpreadConstraints:
+                items:
+                  $ref: '#/definitions/io.k8s.api.core.v1.TopologySpreadConstraint'
+                type: array
+                x-kubernetes-list-map-keys:
+                - topologyKey
+                - whenUnsatisfiable
+                x-kubernetes-list-type: map
+              triton:
+                properties:
+                  args:
+                    items:
+                      type: string
+                    type: array
+                    x-kubernetes-list-type: atomic
+                  command:
+                    items:
+                      type: string
+                    type: array
+                    x-kubernetes-list-type: atomic
+                  confidential:
+                    $ref: '#/definitions/com.github.kserve.kserve.pkg.apis.serving.v1beta1.ConfidentialSpec'
+                  env:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.EnvVar'
+                    type: array
+                    x-kubernetes-list-map-keys:
+                    - name
+                    x-kubernetes-list-type: map
+                  envFrom:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.EnvFromSource'
+                    type: array
+                    x-kubernetes-list-type: atomic
+                  image:
+                    type: string
+                  imagePullPolicy:
+                    type: string
+                  lifecycle:
+                    $ref: '#/definitions/io.k8s.api.core.v1.Lifecycle'
+                  livenessProbe:
+                    $ref: '#/definitions/io.k8s.api.core.v1.Probe'
+                  name:
+                    type: string
+                  ports:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.ContainerPort'
+                    type: array
+                    x-kubernetes-list-map-keys:
+                    - containerPort
+                    - protocol
+                    x-kubernetes-list-type: map
+                  protocolVersion:
+                    type: string
+                  readinessProbe:
+                    $ref: '#/definitions/io.k8s.api.core.v1.Probe'
+                  resizePolicy:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.ContainerResizePolicy'
+                    type: array
+                    x-kubernetes-list-type: atomic
+                  resources:
+                    $ref: '#/definitions/io.k8s.api.core.v1.ResourceRequirements'
+                  restartPolicy:
+                    type: string
+                  restartPolicyRules:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.ContainerRestartRule'
+                    type: array
+                    x-kubernetes-list-type: atomic
+                  runtimeVersion:
+                    type: string
+                  securityContext:
+                    $ref: '#/definitions/io.k8s.api.core.v1.SecurityContext'
+                  startupProbe:
+                    $ref: '#/definitions/io.k8s.api.core.v1.Probe'
+                  stdin:
+                    type: boolean
+                  stdinOnce:
+                    type: boolean
+                  storage:
+                    $ref: '#/definitions/com.github.kserve.kserve.pkg.apis.serving.v1beta1.ModelStorageSpec'
+                  storageUri:
+                    type: string
+                  terminationMessagePath:
+                    type: string
+                  terminationMessagePolicy:
+                    type: string
+                  tty:
+                    type: boolean
+                  volumeDevices:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.VolumeDevice'
+                    type: array
+                    x-kubernetes-list-map-keys:
+                    - devicePath
+                    x-kubernetes-list-type: map
+                  volumeMounts:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.VolumeMount'
+                    type: array
+                    x-kubernetes-list-map-keys:
+                    - mountPath
+                    x-kubernetes-list-type: map
+                  workingDir:
+                    type: string
+                required:
+                - name
+                type: object
+              volumes:
+                items:
+                  $ref: '#/definitions/io.k8s.api.core.v1.Volume'
+                type: array
+              workerSpec:
+                properties:
+                  activeDeadlineSeconds:
+                    format: int64
+                    type: integer
+                  affinity:
+                    $ref: '#/definitions/io.k8s.api.core.v1.Affinity'
+                  automountServiceAccountToken:
+                    type: boolean
+                  containers:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.Container'
+                    type: array
+                  dnsConfig:
+                    $ref: '#/definitions/io.k8s.api.core.v1.PodDNSConfig'
+                  dnsPolicy:
+                    type: string
+                  enableServiceLinks:
+                    type: boolean
+                  ephemeralContainers:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.EphemeralContainer'
+                    type: array
+                  hostAliases:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.HostAlias'
+                    type: array
+                  hostIPC:
+                    type: boolean
+                  hostNetwork:
+                    type: boolean
+                  hostPID:
+                    type: boolean
+                  hostUsers:
+                    type: boolean
+                  hostname:
+                    type: string
+                  hostnameOverride:
+                    type: string
+                  imagePullSecrets:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.LocalObjectReference'
+                    type: array
+                  initContainers:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.Container'
+                    type: array
+                  nodeName:
+                    type: string
+                  nodeSelector:
+                    additionalProperties:
+                      type: string
+                    type: object
+                    x-kubernetes-map-type: atomic
+                  os:
+                    properties:
+                      name:
+                        type: string
+                    required:
+                    - name
+                    type: object
+                  overhead:
+                    $ref: '#/definitions/io.k8s.api.core.v1.ResourceList'
+                  pipelineParallelSize:
+                    type: integer
+                  preemptionPolicy:
+                    type: string
+                  priority:
+                    format: int32
+                    type: integer
+                  priorityClassName:
+                    type: string
+                  readinessGates:
+                    items:
+                      properties:
+                        conditionType:
+                          type: string
+                      required:
+                      - conditionType
+                      type: object
+                    type: array
+                  resourceClaims:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.PodResourceClaim'
+                    type: array
+                    x-kubernetes-list-map-keys:
+                    - name
+                    x-kubernetes-list-type: map
+                  resources:
+                    $ref: '#/definitions/io.k8s.api.core.v1.ResourceRequirements'
+                  restartPolicy:
+                    type: string
+                  runtimeClassName:
+                    type: string
+                  schedulerName:
+                    type: string
+                  schedulingGates:
+                    items:
+                      properties:
+                        name:
+                          type: string
+                      required:
+                      - name
+                      type: object
+                    type: array
+                    x-kubernetes-list-map-keys:
+                    - name
+                    x-kubernetes-list-type: map
+                  schedulingGroup:
+                    properties:
+                      podGroupName:
+                        type: string
+                    type: object
+                  securityContext:
+                    $ref: '#/definitions/io.k8s.api.core.v1.PodSecurityContext'
+                  serviceAccount:
+                    type: string
+                  serviceAccountName:
+                    type: string
+                  setHostnameAsFQDN:
+                    type: boolean
+                  shareProcessNamespace:
+                    type: boolean
+                  subdomain:
+                    type: string
+                  tensorParallelSize:
+                    type: integer
+                  terminationGracePeriodSeconds:
+                    format: int64
+                    type: integer
+                  tolerations:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.Toleration'
+                    type: array
+                  topologySpreadConstraints:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.TopologySpreadConstraint'
+                    type: array
+                    x-kubernetes-list-map-keys:
+                    - topologyKey
+                    - whenUnsatisfiable
+                    x-kubernetes-list-type: map
+                  volumes:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.Volume'
+                    type: array
+                type: object
+              xgboost:
+                properties:
+                  args:
+                    items:
+                      type: string
+                    type: array
+                    x-kubernetes-list-type: atomic
+                  command:
+                    items:
+                      type: string
+                    type: array
+                    x-kubernetes-list-type: atomic
+                  confidential:
+                    $ref: '#/definitions/com.github.kserve.kserve.pkg.apis.serving.v1beta1.ConfidentialSpec'
+                  env:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.EnvVar'
+                    type: array
+                    x-kubernetes-list-map-keys:
+                    - name
+                    x-kubernetes-list-type: map
+                  envFrom:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.EnvFromSource'
+                    type: array
+                    x-kubernetes-list-type: atomic
+                  image:
+                    type: string
+                  imagePullPolicy:
+                    type: string
+                  lifecycle:
+                    $ref: '#/definitions/io.k8s.api.core.v1.Lifecycle'
+                  livenessProbe:
+                    $ref: '#/definitions/io.k8s.api.core.v1.Probe'
+                  name:
+                    type: string
+                  ports:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.ContainerPort'
+                    type: array
+                    x-kubernetes-list-map-keys:
+                    - containerPort
+                    - protocol
+                    x-kubernetes-list-type: map
+                  protocolVersion:
+                    type: string
+                  readinessProbe:
+                    $ref: '#/definitions/io.k8s.api.core.v1.Probe'
+                  resizePolicy:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.ContainerResizePolicy'
+                    type: array
+                    x-kubernetes-list-type: atomic
+                  resources:
+                    $ref: '#/definitions/io.k8s.api.core.v1.ResourceRequirements'
+                  restartPolicy:
+                    type: string
+                  restartPolicyRules:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.ContainerRestartRule'
+                    type: array
+                    x-kubernetes-list-type: atomic
+                  runtimeVersion:
+                    type: string
+                  securityContext:
+                    $ref: '#/definitions/io.k8s.api.core.v1.SecurityContext'
+                  startupProbe:
+                    $ref: '#/definitions/io.k8s.api.core.v1.Probe'
+                  stdin:
+                    type: boolean
+                  stdinOnce:
+                    type: boolean
+                  storage:
+                    $ref: '#/definitions/com.github.kserve.kserve.pkg.apis.serving.v1beta1.ModelStorageSpec'
+                  storageUri:
+                    type: string
+                  terminationMessagePath:
+                    type: string
+                  terminationMessagePolicy:
+                    type: string
+                  tty:
+                    type: boolean
+                  volumeDevices:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.VolumeDevice'
+                    type: array
+                    x-kubernetes-list-map-keys:
+                    - devicePath
+                    x-kubernetes-list-type: map
+                  volumeMounts:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.VolumeMount'
+                    type: array
+                    x-kubernetes-list-map-keys:
+                    - mountPath
+                    x-kubernetes-list-type: map
+                  workingDir:
+                    type: string
+                required:
+                - name
+                type: object
+            type: object
+          dev.knative.pkg.apis.duck.v1.Addressable:
+            properties:
+              CACerts:
+                type: string
+              audience:
+                type: string
+              name:
+                type: string
+              url:
+                type: string
+            type: object
+          io.k8s.api.apps.v1.DeploymentStrategy:
+            properties:
+              rollingUpdate:
+                properties:
+                  maxSurge:
+                    anyOf:
+                    - type: integer
+                    - type: string
+                    x-kubernetes-int-or-string: true
+                  maxUnavailable:
+                    anyOf:
+                    - type: integer
+                    - type: string
+                    x-kubernetes-int-or-string: true
+                type: object
+              type:
+                type: string
+            type: object
+          io.k8s.api.autoscaling.v2.HPAScalingRules:
+            properties:
+              policies:
+                items:
+                  properties:
+                    periodSeconds:
+                      format: int32
+                      type: integer
+                    type:
+                      type: string
+                    value:
+                      format: int32
+                      type: integer
+                  required:
+                  - periodSeconds
+                  - type
+                  - value
+                  type: object
+                type: array
+                x-kubernetes-list-type: atomic
+              selectPolicy:
+                type: string
+              stabilizationWindowSeconds:
+                format: int32
+                type: integer
+              tolerance:
+                $ref: '#/definitions/io.k8s.apimachinery.pkg.api.resource.Quantity'
+            type: object
+          io.k8s.api.core.v1.Affinity:
+            properties:
+              nodeAffinity:
+                properties:
+                  preferredDuringSchedulingIgnoredDuringExecution:
+                    items:
+                      properties:
+                        preference:
+                          $ref: '#/definitions/io.k8s.api.core.v1.NodeSelectorTerm'
+                        weight:
+                          format: int32
+                          type: integer
+                      required:
+                      - preference
+                      - weight
+                      type: object
+                    type: array
+                    x-kubernetes-list-type: atomic
+                  requiredDuringSchedulingIgnoredDuringExecution:
+                    properties:
+                      nodeSelectorTerms:
+                        items:
+                          $ref: '#/definitions/io.k8s.api.core.v1.NodeSelectorTerm'
+                        type: array
+                        x-kubernetes-list-type: atomic
+                    required:
+                    - nodeSelectorTerms
+                    type: object
+                    x-kubernetes-map-type: atomic
+                type: object
+              podAffinity:
+                properties:
+                  preferredDuringSchedulingIgnoredDuringExecution:
+                    items:
+                      properties:
+                        podAffinityTerm:
+                          $ref: '#/definitions/io.k8s.api.core.v1.PodAffinityTerm'
+                        weight:
+                          format: int32
+                          type: integer
+                      required:
+                      - podAffinityTerm
+                      - weight
+                      type: object
+                    type: array
+                    x-kubernetes-list-type: atomic
+                  requiredDuringSchedulingIgnoredDuringExecution:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.PodAffinityTerm'
+                    type: array
+                    x-kubernetes-list-type: atomic
+                type: object
+              podAntiAffinity:
+                properties:
+                  preferredDuringSchedulingIgnoredDuringExecution:
+                    items:
+                      properties:
+                        podAffinityTerm:
+                          $ref: '#/definitions/io.k8s.api.core.v1.PodAffinityTerm'
+                        weight:
+                          format: int32
+                          type: integer
+                      required:
+                      - podAffinityTerm
+                      - weight
+                      type: object
+                    type: array
+                    x-kubernetes-list-type: atomic
+                  requiredDuringSchedulingIgnoredDuringExecution:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.PodAffinityTerm'
+                    type: array
+                    x-kubernetes-list-type: atomic
+                type: object
+            type: object
+          io.k8s.api.core.v1.Container:
+            properties:
+              args:
+                items:
+                  type: string
+                type: array
+                x-kubernetes-list-type: atomic
+              command:
+                items:
+                  type: string
+                type: array
+                x-kubernetes-list-type: atomic
+              env:
+                items:
+                  $ref: '#/definitions/io.k8s.api.core.v1.EnvVar'
+                type: array
+                x-kubernetes-list-map-keys:
+                - name
+                x-kubernetes-list-type: map
+              envFrom:
+                items:
+                  $ref: '#/definitions/io.k8s.api.core.v1.EnvFromSource'
+                type: array
+                x-kubernetes-list-type: atomic
+              image:
+                type: string
+              imagePullPolicy:
+                type: string
+              lifecycle:
+                $ref: '#/definitions/io.k8s.api.core.v1.Lifecycle'
+              livenessProbe:
+                $ref: '#/definitions/io.k8s.api.core.v1.Probe'
+              name:
+                type: string
+              ports:
+                items:
+                  $ref: '#/definitions/io.k8s.api.core.v1.ContainerPort'
+                type: array
+                x-kubernetes-list-map-keys:
+                - containerPort
+                - protocol
+                x-kubernetes-list-type: map
+              readinessProbe:
+                $ref: '#/definitions/io.k8s.api.core.v1.Probe'
+              resizePolicy:
+                items:
+                  $ref: '#/definitions/io.k8s.api.core.v1.ContainerResizePolicy'
+                type: array
+                x-kubernetes-list-type: atomic
+              resources:
+                $ref: '#/definitions/io.k8s.api.core.v1.ResourceRequirements'
+              restartPolicy:
+                type: string
+              restartPolicyRules:
+                items:
+                  $ref: '#/definitions/io.k8s.api.core.v1.ContainerRestartRule'
+                type: array
+                x-kubernetes-list-type: atomic
+              securityContext:
+                $ref: '#/definitions/io.k8s.api.core.v1.SecurityContext'
+              startupProbe:
+                $ref: '#/definitions/io.k8s.api.core.v1.Probe'
+              stdin:
+                type: boolean
+              stdinOnce:
+                type: boolean
+              terminationMessagePath:
+                type: string
+              terminationMessagePolicy:
+                type: string
+              tty:
+                type: boolean
+              volumeDevices:
+                items:
+                  $ref: '#/definitions/io.k8s.api.core.v1.VolumeDevice'
+                type: array
+                x-kubernetes-list-map-keys:
+                - devicePath
+                x-kubernetes-list-type: map
+              volumeMounts:
+                items:
+                  $ref: '#/definitions/io.k8s.api.core.v1.VolumeMount'
+                type: array
+                x-kubernetes-list-map-keys:
+                - mountPath
+                x-kubernetes-list-type: map
+              workingDir:
+                type: string
+            required:
+            - name
+            type: object
+          io.k8s.api.core.v1.ContainerPort:
+            properties:
+              containerPort:
+                format: int32
+                type: integer
+              hostIP:
+                type: string
+              hostPort:
+                format: int32
+                type: integer
+              name:
+                type: string
+              protocol:
+                default: TCP
+                type: string
+            required:
+            - containerPort
+            type: object
+          io.k8s.api.core.v1.ContainerResizePolicy:
+            properties:
+              resourceName:
+                type: string
+              restartPolicy:
+                type: string
+            required:
+            - resourceName
+            - restartPolicy
+            type: object
+          io.k8s.api.core.v1.ContainerRestartRule:
+            properties:
+              action:
+                type: string
+              exitCodes:
+                properties:
+                  operator:
+                    type: string
+                  values:
+                    items:
+                      format: int32
+                      type: integer
+                    type: array
+                    x-kubernetes-list-type: set
+                required:
+                - operator
+                type: object
+            required:
+            - action
+            type: object
+          io.k8s.api.core.v1.DownwardAPIVolumeFile:
+            properties:
+              fieldRef:
+                properties:
+                  apiVersion:
+                    type: string
+                  fieldPath:
+                    type: string
+                required:
+                - fieldPath
+                type: object
+                x-kubernetes-map-type: atomic
+              mode:
+                format: int32
+                type: integer
+              path:
+                type: string
+              resourceFieldRef:
+                $ref: '#/definitions/io.k8s.api.core.v1.ResourceFieldSelector'
+            required:
+            - path
+            type: object
+          io.k8s.api.core.v1.EnvFromSource:
+            properties:
+              configMapRef:
+                properties:
+                  name:
+                    default: ""
+                    type: string
+                  optional:
+                    type: boolean
+                type: object
+                x-kubernetes-map-type: atomic
+              prefix:
+                type: string
+              secretRef:
+                properties:
+                  name:
+                    default: ""
+                    type: string
+                  optional:
+                    type: boolean
+                type: object
+                x-kubernetes-map-type: atomic
+            type: object
+          io.k8s.api.core.v1.EnvVar:
+            properties:
+              name:
+                type: string
+              value:
+                type: string
+              valueFrom:
+                properties:
+                  configMapKeyRef:
+                    properties:
+                      key:
+                        type: string
+                      name:
+                        default: ""
+                        type: string
+                      optional:
+                        type: boolean
+                    required:
+                    - key
+                    type: object
+                    x-kubernetes-map-type: atomic
+                  fieldRef:
+                    properties:
+                      apiVersion:
+                        type: string
+                      fieldPath:
+                        type: string
+                    required:
+                    - fieldPath
+                    type: object
+                    x-kubernetes-map-type: atomic
+                  fileKeyRef:
+                    properties:
+                      key:
+                        type: string
+                      optional:
+                        default: false
+                        type: boolean
+                      path:
+                        type: string
+                      volumeName:
+                        type: string
+                    required:
+                    - key
+                    - path
+                    - volumeName
+                    type: object
+                    x-kubernetes-map-type: atomic
+                  resourceFieldRef:
+                    $ref: '#/definitions/io.k8s.api.core.v1.ResourceFieldSelector'
+                  secretKeyRef:
+                    properties:
+                      key:
+                        type: string
+                      name:
+                        default: ""
+                        type: string
+                      optional:
+                        type: boolean
+                    required:
+                    - key
+                    type: object
+                    x-kubernetes-map-type: atomic
+                type: object
+            required:
+            - name
+            type: object
+          io.k8s.api.core.v1.EphemeralContainer:
+            properties:
+              args:
+                items:
+                  type: string
+                type: array
+                x-kubernetes-list-type: atomic
+              command:
+                items:
+                  type: string
+                type: array
+                x-kubernetes-list-type: atomic
+              env:
+                items:
+                  $ref: '#/definitions/io.k8s.api.core.v1.EnvVar'
+                type: array
+                x-kubernetes-list-map-keys:
+                - name
+                x-kubernetes-list-type: map
+              envFrom:
+                items:
+                  $ref: '#/definitions/io.k8s.api.core.v1.EnvFromSource'
+                type: array
+                x-kubernetes-list-type: atomic
+              image:
+                type: string
+              imagePullPolicy:
+                type: string
+              lifecycle:
+                $ref: '#/definitions/io.k8s.api.core.v1.Lifecycle'
+              livenessProbe:
+                $ref: '#/definitions/io.k8s.api.core.v1.Probe'
+              name:
+                type: string
+              ports:
+                items:
+                  $ref: '#/definitions/io.k8s.api.core.v1.ContainerPort'
+                type: array
+                x-kubernetes-list-map-keys:
+                - containerPort
+                - protocol
+                x-kubernetes-list-type: map
+              readinessProbe:
+                $ref: '#/definitions/io.k8s.api.core.v1.Probe'
+              resizePolicy:
+                items:
+                  $ref: '#/definitions/io.k8s.api.core.v1.ContainerResizePolicy'
+                type: array
+                x-kubernetes-list-type: atomic
+              resources:
+                $ref: '#/definitions/io.k8s.api.core.v1.ResourceRequirements'
+              restartPolicy:
+                type: string
+              restartPolicyRules:
+                items:
+                  $ref: '#/definitions/io.k8s.api.core.v1.ContainerRestartRule'
+                type: array
+                x-kubernetes-list-type: atomic
+              securityContext:
+                $ref: '#/definitions/io.k8s.api.core.v1.SecurityContext'
+              startupProbe:
+                $ref: '#/definitions/io.k8s.api.core.v1.Probe'
+              stdin:
+                type: boolean
+              stdinOnce:
+                type: boolean
+              targetContainerName:
+                type: string
+              terminationMessagePath:
+                type: string
+              terminationMessagePolicy:
+                type: string
+              tty:
+                type: boolean
+              volumeDevices:
+                items:
+                  $ref: '#/definitions/io.k8s.api.core.v1.VolumeDevice'
+                type: array
+                x-kubernetes-list-map-keys:
+                - devicePath
+                x-kubernetes-list-type: map
+              volumeMounts:
+                items:
+                  $ref: '#/definitions/io.k8s.api.core.v1.VolumeMount'
+                type: array
+                x-kubernetes-list-map-keys:
+                - mountPath
+                x-kubernetes-list-type: map
+              workingDir:
+                type: string
+            required:
+            - name
+            type: object
+          io.k8s.api.core.v1.HTTPGetAction:
+            properties:
+              host:
+                type: string
+              httpHeaders:
+                items:
+                  properties:
+                    name:
+                      type: string
+                    value:
+                      type: string
+                  required:
+                  - name
+                  - value
+                  type: object
+                type: array
+                x-kubernetes-list-type: atomic
+              path:
+                type: string
+              port:
+                anyOf:
+                - type: integer
+                - type: string
+                x-kubernetes-int-or-string: true
+              scheme:
+                type: string
+            required:
+            - port
+            type: object
+          io.k8s.api.core.v1.HostAlias:
+            properties:
+              hostnames:
+                items:
+                  type: string
+                type: array
+                x-kubernetes-list-type: atomic
+              ip:
+                type: string
+            required:
+            - ip
+            type: object
+          io.k8s.api.core.v1.KeyToPath:
+            properties:
+              key:
+                type: string
+              mode:
+                format: int32
+                type: integer
+              path:
+                type: string
+            required:
+            - key
+            - path
+            type: object
+          io.k8s.api.core.v1.Lifecycle:
+            properties:
+              postStart:
+                $ref: '#/definitions/io.k8s.api.core.v1.LifecycleHandler'
+              preStop:
+                $ref: '#/definitions/io.k8s.api.core.v1.LifecycleHandler'
+              stopSignal:
+                type: string
+            type: object
+          io.k8s.api.core.v1.LifecycleHandler:
+            properties:
+              exec:
+                properties:
+                  command:
+                    items:
+                      type: string
+                    type: array
+                    x-kubernetes-list-type: atomic
+                type: object
+              httpGet:
+                $ref: '#/definitions/io.k8s.api.core.v1.HTTPGetAction'
+              sleep:
+                properties:
+                  seconds:
+                    format: int64
+                    type: integer
+                required:
+                - seconds
+                type: object
+              tcpSocket:
+                properties:
+                  host:
+                    type: string
+                  port:
+                    anyOf:
+                    - type: integer
+                    - type: string
+                    x-kubernetes-int-or-string: true
+                required:
+                - port
+                type: object
+            type: object
+          io.k8s.api.core.v1.LocalObjectReference:
+            properties:
+              name:
+                default: ""
+                type: string
+            type: object
+            x-kubernetes-map-type: atomic
+          io.k8s.api.core.v1.NodeSelectorRequirement:
+            properties:
+              key:
+                type: string
+              operator:
+                type: string
+              values:
+                items:
+                  type: string
+                type: array
+                x-kubernetes-list-type: atomic
+            required:
+            - key
+            - operator
+            type: object
+          io.k8s.api.core.v1.NodeSelectorTerm:
+            properties:
+              matchExpressions:
+                items:
+                  $ref: '#/definitions/io.k8s.api.core.v1.NodeSelectorRequirement'
+                type: array
+                x-kubernetes-list-type: atomic
+              matchFields:
+                items:
+                  $ref: '#/definitions/io.k8s.api.core.v1.NodeSelectorRequirement'
+                type: array
+                x-kubernetes-list-type: atomic
+            type: object
+            x-kubernetes-map-type: atomic
+          io.k8s.api.core.v1.PodAffinityTerm:
+            properties:
+              labelSelector:
+                $ref: '#/definitions/io.k8s.apimachinery.pkg.apis.meta.v1.LabelSelector'
+              matchLabelKeys:
+                items:
+                  type: string
+                type: array
+                x-kubernetes-list-type: atomic
+              mismatchLabelKeys:
+                items:
+                  type: string
+                type: array
+                x-kubernetes-list-type: atomic
+              namespaceSelector:
+                $ref: '#/definitions/io.k8s.apimachinery.pkg.apis.meta.v1.LabelSelector'
+              namespaces:
+                items:
+                  type: string
+                type: array
+                x-kubernetes-list-type: atomic
+              topologyKey:
+                type: string
+            required:
+            - topologyKey
+            type: object
+          io.k8s.api.core.v1.PodDNSConfig:
+            properties:
+              nameservers:
+                items:
+                  type: string
+                type: array
+                x-kubernetes-list-type: atomic
+              options:
+                items:
+                  properties:
+                    name:
+                      type: string
+                    value:
+                      type: string
+                  type: object
+                type: array
+                x-kubernetes-list-type: atomic
+              searches:
+                items:
+                  type: string
+                type: array
+                x-kubernetes-list-type: atomic
+            type: object
+          io.k8s.api.core.v1.PodResourceClaim:
+            properties:
+              name:
+                type: string
+              resourceClaimName:
+                type: string
+              resourceClaimTemplateName:
+                type: string
+            required:
+            - name
+            type: object
+          io.k8s.api.core.v1.PodSecurityContext:
+            properties:
+              appArmorProfile:
+                properties:
+                  localhostProfile:
+                    type: string
+                  type:
+                    type: string
+                required:
+                - type
+                type: object
+              fsGroup:
+                format: int64
+                type: integer
+              fsGroupChangePolicy:
+                type: string
+              runAsGroup:
+                format: int64
+                type: integer
+              runAsNonRoot:
+                type: boolean
+              runAsUser:
+                format: int64
+                type: integer
+              seLinuxChangePolicy:
+                type: string
+              seLinuxOptions:
+                $ref: '#/definitions/io.k8s.api.core.v1.SELinuxOptions'
+              seccompProfile:
+                properties:
+                  localhostProfile:
+                    type: string
+                  type:
+                    type: string
+                required:
+                - type
+                type: object
+              supplementalGroups:
+                items:
+                  format: int64
+                  type: integer
+                type: array
+                x-kubernetes-list-type: atomic
+              supplementalGroupsPolicy:
+                type: string
+              sysctls:
+                items:
+                  properties:
+                    name:
+                      type: string
+                    value:
+                      type: string
+                  required:
+                  - name
+                  - value
+                  type: object
+                type: array
+                x-kubernetes-list-type: atomic
+              windowsOptions:
+                $ref: '#/definitions/io.k8s.api.core.v1.WindowsSecurityContextOptions'
+            type: object
+          io.k8s.api.core.v1.Probe:
+            properties:
+              exec:
+                properties:
+                  command:
+                    items:
+                      type: string
+                    type: array
+                    x-kubernetes-list-type: atomic
+                type: object
+              failureThreshold:
+                format: int32
+                type: integer
+              grpc:
+                properties:
+                  port:
+                    format: int32
+                    type: integer
+                  service:
+                    default: ""
+                    type: string
+                required:
+                - port
+                type: object
+              httpGet:
+                $ref: '#/definitions/io.k8s.api.core.v1.HTTPGetAction'
+              initialDelaySeconds:
+                format: int32
+                type: integer
+              periodSeconds:
+                format: int32
+                type: integer
+              successThreshold:
+                format: int32
+                type: integer
+              tcpSocket:
+                properties:
+                  host:
+                    type: string
+                  port:
+                    anyOf:
+                    - type: integer
+                    - type: string
+                    x-kubernetes-int-or-string: true
+                required:
+                - port
+                type: object
+              terminationGracePeriodSeconds:
+                format: int64
+                type: integer
+              timeoutSeconds:
+                format: int32
+                type: integer
+            type: object
+          io.k8s.api.core.v1.ResourceFieldSelector:
+            properties:
+              containerName:
+                type: string
+              divisor:
+                $ref: '#/definitions/io.k8s.apimachinery.pkg.api.resource.Quantity'
+              resource:
+                type: string
+            required:
+            - resource
+            type: object
+            x-kubernetes-map-type: atomic
+          io.k8s.api.core.v1.ResourceList:
+            additionalProperties:
+              $ref: '#/definitions/io.k8s.apimachinery.pkg.api.resource.Quantity'
+            type: object
+          io.k8s.api.core.v1.ResourceRequirements:
+            properties:
+              claims:
+                items:
+                  properties:
+                    name:
+                      type: string
+                    request:
+                      type: string
+                  required:
+                  - name
+                  type: object
+                type: array
+                x-kubernetes-list-map-keys:
+                - name
+                x-kubernetes-list-type: map
+              limits:
+                $ref: '#/definitions/io.k8s.api.core.v1.ResourceList'
+              requests:
+                $ref: '#/definitions/io.k8s.api.core.v1.ResourceList'
+            type: object
+          io.k8s.api.core.v1.SELinuxOptions:
+            properties:
+              level:
+                type: string
+              role:
+                type: string
+              type:
+                type: string
+              user:
+                type: string
+            type: object
+          io.k8s.api.core.v1.SecurityContext:
+            properties:
+              allowPrivilegeEscalation:
+                type: boolean
+              appArmorProfile:
+                properties:
+                  localhostProfile:
+                    type: string
+                  type:
+                    type: string
+                required:
+                - type
+                type: object
+              capabilities:
+                properties:
+                  add:
+                    items:
+                      type: string
+                    type: array
+                    x-kubernetes-list-type: atomic
+                  drop:
+                    items:
+                      type: string
+                    type: array
+                    x-kubernetes-list-type: atomic
+                type: object
+              privileged:
+                type: boolean
+              procMount:
+                type: string
+              readOnlyRootFilesystem:
+                type: boolean
+              runAsGroup:
+                format: int64
+                type: integer
+              runAsNonRoot:
+                type: boolean
+              runAsUser:
+                format: int64
+                type: integer
+              seLinuxOptions:
+                $ref: '#/definitions/io.k8s.api.core.v1.SELinuxOptions'
+              seccompProfile:
+                properties:
+                  localhostProfile:
+                    type: string
+                  type:
+                    type: string
+                required:
+                - type
+                type: object
+              windowsOptions:
+                $ref: '#/definitions/io.k8s.api.core.v1.WindowsSecurityContextOptions'
+            type: object
+          io.k8s.api.core.v1.Toleration:
+            properties:
+              effect:
+                type: string
+              key:
+                type: string
+              operator:
+                type: string
+              tolerationSeconds:
+                format: int64
+                type: integer
+              value:
+                type: string
+            type: object
+          io.k8s.api.core.v1.TopologySpreadConstraint:
+            properties:
+              labelSelector:
+                $ref: '#/definitions/io.k8s.apimachinery.pkg.apis.meta.v1.LabelSelector'
+              matchLabelKeys:
+                items:
+                  type: string
+                type: array
+                x-kubernetes-list-type: atomic
+              maxSkew:
+                format: int32
+                type: integer
+              minDomains:
+                format: int32
+                type: integer
+              nodeAffinityPolicy:
+                type: string
+              nodeTaintsPolicy:
+                type: string
+              topologyKey:
+                type: string
+              whenUnsatisfiable:
+                type: string
+            required:
+            - maxSkew
+            - topologyKey
+            - whenUnsatisfiable
+            type: object
+          io.k8s.api.core.v1.Volume:
+            properties:
+              awsElasticBlockStore:
+                properties:
+                  fsType:
+                    type: string
+                  partition:
+                    format: int32
+                    type: integer
+                  readOnly:
+                    type: boolean
+                  volumeID:
+                    type: string
+                required:
+                - volumeID
+                type: object
+              azureDisk:
+                properties:
+                  cachingMode:
+                    type: string
+                  diskName:
+                    type: string
+                  diskURI:
+                    type: string
+                  fsType:
+                    default: ext4
+                    type: string
+                  kind:
+                    type: string
+                  readOnly:
+                    default: false
+                    type: boolean
+                required:
+                - diskName
+                - diskURI
+                type: object
+              azureFile:
+                properties:
+                  readOnly:
+                    type: boolean
+                  secretName:
+                    type: string
+                  shareName:
+                    type: string
+                required:
+                - secretName
+                - shareName
+                type: object
+              cephfs:
+                properties:
+                  monitors:
+                    items:
+                      type: string
+                    type: array
+                    x-kubernetes-list-type: atomic
+                  path:
+                    type: string
+                  readOnly:
+                    type: boolean
+                  secretFile:
+                    type: string
+                  secretRef:
+                    $ref: '#/definitions/io.k8s.api.core.v1.LocalObjectReference'
+                  user:
+                    type: string
+                required:
+                - monitors
+                type: object
+              cinder:
+                properties:
+                  fsType:
+                    type: string
+                  readOnly:
+                    type: boolean
+                  secretRef:
+                    $ref: '#/definitions/io.k8s.api.core.v1.LocalObjectReference'
+                  volumeID:
+                    type: string
+                required:
+                - volumeID
+                type: object
+              configMap:
+                properties:
+                  defaultMode:
+                    format: int32
+                    type: integer
+                  items:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.KeyToPath'
+                    type: array
+                    x-kubernetes-list-type: atomic
+                  name:
+                    default: ""
+                    type: string
+                  optional:
+                    type: boolean
+                type: object
+                x-kubernetes-map-type: atomic
+              csi:
+                properties:
+                  driver:
+                    type: string
+                  fsType:
+                    type: string
+                  nodePublishSecretRef:
+                    $ref: '#/definitions/io.k8s.api.core.v1.LocalObjectReference'
+                  readOnly:
+                    type: boolean
+                  volumeAttributes:
+                    additionalProperties:
+                      type: string
+                    type: object
+                required:
+                - driver
+                type: object
+              downwardAPI:
+                properties:
+                  defaultMode:
+                    format: int32
+                    type: integer
+                  items:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.DownwardAPIVolumeFile'
+                    type: array
+                    x-kubernetes-list-type: atomic
+                type: object
+              emptyDir:
+                properties:
+                  medium:
+                    type: string
+                  sizeLimit:
+                    $ref: '#/definitions/io.k8s.apimachinery.pkg.api.resource.Quantity'
+                type: object
+              ephemeral:
+                properties:
+                  volumeClaimTemplate:
+                    properties:
+                      metadata:
+                        type: object
+                      spec:
+                        properties:
+                          accessModes:
+                            items:
+                              type: string
+                            type: array
+                            x-kubernetes-list-type: atomic
+                          dataSource:
+                            properties:
+                              apiGroup:
+                                type: string
+                              kind:
+                                type: string
+                              name:
+                                type: string
+                            required:
+                            - kind
+                            - name
+                            type: object
+                            x-kubernetes-map-type: atomic
+                          dataSourceRef:
+                            properties:
+                              apiGroup:
+                                type: string
+                              kind:
+                                type: string
+                              name:
+                                type: string
+                              namespace:
+                                type: string
+                            required:
+                            - kind
+                            - name
+                            type: object
+                          resources:
+                            properties:
+                              limits:
+                                $ref: '#/definitions/io.k8s.api.core.v1.ResourceList'
+                              requests:
+                                $ref: '#/definitions/io.k8s.api.core.v1.ResourceList'
+                            type: object
+                          selector:
+                            $ref: '#/definitions/io.k8s.apimachinery.pkg.apis.meta.v1.LabelSelector'
+                          storageClassName:
+                            type: string
+                          volumeAttributesClassName:
+                            type: string
+                          volumeMode:
+                            type: string
+                          volumeName:
+                            type: string
+                        type: object
+                    required:
+                    - spec
+                    type: object
+                type: object
+              fc:
+                properties:
+                  fsType:
+                    type: string
+                  lun:
+                    format: int32
+                    type: integer
+                  readOnly:
+                    type: boolean
+                  targetWWNs:
+                    items:
+                      type: string
+                    type: array
+                    x-kubernetes-list-type: atomic
+                  wwids:
+                    items:
+                      type: string
+                    type: array
+                    x-kubernetes-list-type: atomic
+                type: object
+              flexVolume:
+                properties:
+                  driver:
+                    type: string
+                  fsType:
+                    type: string
+                  options:
+                    additionalProperties:
+                      type: string
+                    type: object
+                  readOnly:
+                    type: boolean
+                  secretRef:
+                    $ref: '#/definitions/io.k8s.api.core.v1.LocalObjectReference'
+                required:
+                - driver
+                type: object
+              flocker:
+                properties:
+                  datasetName:
+                    type: string
+                  datasetUUID:
+                    type: string
+                type: object
+              gcePersistentDisk:
+                properties:
+                  fsType:
+                    type: string
+                  partition:
+                    format: int32
+                    type: integer
+                  pdName:
+                    type: string
+                  readOnly:
+                    type: boolean
+                required:
+                - pdName
+                type: object
+              gitRepo:
+                properties:
+                  directory:
+                    type: string
+                  repository:
+                    type: string
+                  revision:
+                    type: string
+                required:
+                - repository
+                type: object
+              glusterfs:
+                properties:
+                  endpoints:
+                    type: string
+                  path:
+                    type: string
+                  readOnly:
+                    type: boolean
+                required:
+                - endpoints
+                - path
+                type: object
+              hostPath:
+                properties:
+                  path:
+                    type: string
+                  type:
+                    type: string
+                required:
+                - path
+                type: object
+              image:
+                properties:
+                  pullPolicy:
+                    type: string
+                  reference:
+                    type: string
+                type: object
+              iscsi:
+                properties:
+                  chapAuthDiscovery:
+                    type: boolean
+                  chapAuthSession:
+                    type: boolean
+                  fsType:
+                    type: string
+                  initiatorName:
+                    type: string
+                  iqn:
+                    type: string
+                  iscsiInterface:
+                    default: default
+                    type: string
+                  lun:
+                    format: int32
+                    type: integer
+                  portals:
+                    items:
+                      type: string
+                    type: array
+                    x-kubernetes-list-type: atomic
+                  readOnly:
+                    type: boolean
+                  secretRef:
+                    $ref: '#/definitions/io.k8s.api.core.v1.LocalObjectReference'
+                  targetPortal:
+                    type: string
+                required:
+                - iqn
+                - lun
+                - targetPortal
+                type: object
+              name:
+                type: string
+              nfs:
+                properties:
+                  path:
+                    type: string
+                  readOnly:
+                    type: boolean
+                  server:
+                    type: string
+                required:
+                - path
+                - server
+                type: object
+              persistentVolumeClaim:
+                properties:
+                  claimName:
+                    type: string
+                  readOnly:
+                    type: boolean
+                required:
+                - claimName
+                type: object
+              photonPersistentDisk:
+                properties:
+                  fsType:
+                    type: string
+                  pdID:
+                    type: string
+                required:
+                - pdID
+                type: object
+              portworxVolume:
+                properties:
+                  fsType:
+                    type: string
+                  readOnly:
+                    type: boolean
+                  volumeID:
+                    type: string
+                required:
+                - volumeID
+                type: object
+              projected:
+                properties:
+                  defaultMode:
+                    format: int32
+                    type: integer
+                  sources:
+                    items:
+                      properties:
+                        clusterTrustBundle:
+                          properties:
+                            labelSelector:
+                              $ref: '#/definitions/io.k8s.apimachinery.pkg.apis.meta.v1.LabelSelector'
+                            name:
+                              type: string
+                            optional:
+                              type: boolean
+                            path:
+                              type: string
+                            signerName:
+                              type: string
+                          required:
+                          - path
+                          type: object
+                        configMap:
+                          properties:
+                            items:
+                              items:
+                                $ref: '#/definitions/io.k8s.api.core.v1.KeyToPath'
+                              type: array
+                              x-kubernetes-list-type: atomic
+                            name:
+                              default: ""
+                              type: string
+                            optional:
+                              type: boolean
+                          type: object
+                          x-kubernetes-map-type: atomic
+                        downwardAPI:
+                          properties:
+                            items:
+                              items:
+                                $ref: '#/definitions/io.k8s.api.core.v1.DownwardAPIVolumeFile'
+                              type: array
+                              x-kubernetes-list-type: atomic
+                          type: object
+                        podCertificate:
+                          properties:
+                            certificateChainPath:
+                              type: string
+                            credentialBundlePath:
+                              type: string
+                            keyPath:
+                              type: string
+                            keyType:
+                              type: string
+                            maxExpirationSeconds:
+                              format: int32
+                              type: integer
+                            signerName:
+                              type: string
+                            userAnnotations:
+                              additionalProperties:
+                                type: string
+                              type: object
+                          required:
+                          - keyType
+                          - signerName
+                          type: object
+                        secret:
+                          properties:
+                            items:
+                              items:
+                                $ref: '#/definitions/io.k8s.api.core.v1.KeyToPath'
+                              type: array
+                              x-kubernetes-list-type: atomic
+                            name:
+                              default: ""
+                              type: string
+                            optional:
+                              type: boolean
+                          type: object
+                          x-kubernetes-map-type: atomic
+                        serviceAccountToken:
+                          properties:
+                            audience:
+                              type: string
+                            expirationSeconds:
+                              format: int64
+                              type: integer
+                            path:
+                              type: string
+                          required:
+                          - path
+                          type: object
+                      type: object
+                    type: array
+                    x-kubernetes-list-type: atomic
+                type: object
+              quobyte:
+                properties:
+                  group:
+                    type: string
+                  readOnly:
+                    type: boolean
+                  registry:
+                    type: string
+                  tenant:
+                    type: string
+                  user:
+                    type: string
+                  volume:
+                    type: string
+                required:
+                - registry
+                - volume
+                type: object
+              rbd:
+                properties:
+                  fsType:
+                    type: string
+                  image:
+                    type: string
+                  keyring:
+                    default: /etc/ceph/keyring
+                    type: string
+                  monitors:
+                    items:
+                      type: string
+                    type: array
+                    x-kubernetes-list-type: atomic
+                  pool:
+                    default: rbd
+                    type: string
+                  readOnly:
+                    type: boolean
+                  secretRef:
+                    $ref: '#/definitions/io.k8s.api.core.v1.LocalObjectReference'
+                  user:
+                    default: admin
+                    type: string
+                required:
+                - image
+                - monitors
+                type: object
+              scaleIO:
+                properties:
+                  fsType:
+                    default: xfs
+                    type: string
+                  gateway:
+                    type: string
+                  protectionDomain:
+                    type: string
+                  readOnly:
+                    type: boolean
+                  secretRef:
+                    $ref: '#/definitions/io.k8s.api.core.v1.LocalObjectReference'
+                  sslEnabled:
+                    type: boolean
+                  storageMode:
+                    default: ThinProvisioned
+                    type: string
+                  storagePool:
+                    type: string
+                  system:
+                    type: string
+                  volumeName:
+                    type: string
+                required:
+                - gateway
+                - secretRef
+                - system
+                type: object
+              secret:
+                properties:
+                  defaultMode:
+                    format: int32
+                    type: integer
+                  items:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.KeyToPath'
+                    type: array
+                    x-kubernetes-list-type: atomic
+                  optional:
+                    type: boolean
+                  secretName:
+                    type: string
+                type: object
+              storageos:
+                properties:
+                  fsType:
+                    type: string
+                  readOnly:
+                    type: boolean
+                  secretRef:
+                    $ref: '#/definitions/io.k8s.api.core.v1.LocalObjectReference'
+                  volumeName:
+                    type: string
+                  volumeNamespace:
+                    type: string
+                type: object
+              vsphereVolume:
+                properties:
+                  fsType:
+                    type: string
+                  storagePolicyID:
+                    type: string
+                  storagePolicyName:
+                    type: string
+                  volumePath:
+                    type: string
+                required:
+                - volumePath
+                type: object
+            required:
+            - name
+            type: object
+          io.k8s.api.core.v1.VolumeDevice:
+            properties:
+              devicePath:
+                type: string
+              name:
+                type: string
+            required:
+            - devicePath
+            - name
+            type: object
+          io.k8s.api.core.v1.VolumeMount:
+            properties:
+              mountPath:
+                type: string
+              mountPropagation:
+                type: string
+              name:
+                type: string
+              readOnly:
+                type: boolean
+              recursiveReadOnly:
+                type: string
+              subPath:
+                type: string
+              subPathExpr:
+                type: string
+            required:
+            - mountPath
+            - name
+            type: object
+          io.k8s.api.core.v1.WindowsSecurityContextOptions:
+            properties:
+              gmsaCredentialSpec:
+                type: string
+              gmsaCredentialSpecName:
+                type: string
+              hostProcess:
+                type: boolean
+              runAsUserName:
+                type: string
+            type: object
+          io.k8s.apimachinery.pkg.api.resource.Quantity:
+            anyOf:
+            - type: integer
+            - type: string
+            pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
+            x-kubernetes-int-or-string: true
+          io.k8s.apimachinery.pkg.apis.meta.v1.LabelSelector:
+            properties:
+              matchExpressions:
+                items:
+                  properties:
+                    key:
+                      type: string
+                    operator:
+                      type: string
+                    values:
+                      items:
+                        type: string
+                      type: array
+                      x-kubernetes-list-type: atomic
+                  required:
+                  - key
+                  - operator
+                  type: object
+                type: array
+                x-kubernetes-list-type: atomic
+              matchLabels:
+                additionalProperties:
+                  type: string
+                type: object
+            type: object
+            x-kubernetes-map-type: atomic
+        properties:
+          apiVersion:
+            type: string
+          kind:
+            type: string
+          metadata:
+            type: object
+          spec:
+            properties:
+              canary:
+                items:
+                  properties:
+                    predictor:
+                      $ref: '#/definitions/com.github.kserve.kserve.pkg.apis.serving.v1beta1.PredictorSpec'
+                    trafficPercent:
+                      format: int32
+                      maximum: 100
+                      minimum: 0
+                      type: integer
+                  required:
+                  - predictor
+                  - trafficPercent
+                  type: object
+                type: array
+                x-kubernetes-list-type: atomic
+              explainer:
+                properties:
+                  activeDeadlineSeconds:
+                    format: int64
+                    type: integer
+                  affinity:
+                    $ref: '#/definitions/io.k8s.api.core.v1.Affinity'
+                  annotations:
+                    additionalProperties:
+                      type: string
+                    type: object
+                  art:
+                    properties:
+                      args:
+                        items:
+                          type: string
+                        type: array
+                        x-kubernetes-list-type: atomic
+                      command:
+                        items:
+                          type: string
+                        type: array
+                        x-kubernetes-list-type: atomic
+                      config:
+                        additionalProperties:
+                          type: string
+                        type: object
+                      env:
+                        items:
+                          $ref: '#/definitions/io.k8s.api.core.v1.EnvVar'
+                        type: array
+                        x-kubernetes-list-map-keys:
+                        - name
+                        x-kubernetes-list-type: map
+                      envFrom:
+                        items:
+                          $ref: '#/definitions/io.k8s.api.core.v1.EnvFromSource'
+                        type: array
+                        x-kubernetes-list-type: atomic
+                      image:
+                        type: string
+                      imagePullPolicy:
+                        type: string
+                      lifecycle:
+                        $ref: '#/definitions/io.k8s.api.core.v1.Lifecycle'
+                      livenessProbe:
+                        $ref: '#/definitions/io.k8s.api.core.v1.Probe'
+                      name:
+                        type: string
+                      ports:
+                        items:
+                          $ref: '#/definitions/io.k8s.api.core.v1.ContainerPort'
+                        type: array
+                        x-kubernetes-list-map-keys:
+                        - containerPort
+                        - protocol
+                        x-kubernetes-list-type: map
+                      readinessProbe:
+                        $ref: '#/definitions/io.k8s.api.core.v1.Probe'
+                      resizePolicy:
+                        items:
+                          $ref: '#/definitions/io.k8s.api.core.v1.ContainerResizePolicy'
+                        type: array
+                        x-kubernetes-list-type: atomic
+                      resources:
+                        $ref: '#/definitions/io.k8s.api.core.v1.ResourceRequirements'
+                      restartPolicy:
+                        type: string
+                      restartPolicyRules:
+                        items:
+                          $ref: '#/definitions/io.k8s.api.core.v1.ContainerRestartRule'
+                        type: array
+                        x-kubernetes-list-type: atomic
+                      runtimeVersion:
+                        type: string
+                      securityContext:
+                        $ref: '#/definitions/io.k8s.api.core.v1.SecurityContext'
+                      startupProbe:
+                        $ref: '#/definitions/io.k8s.api.core.v1.Probe'
+                      stdin:
+                        type: boolean
+                      stdinOnce:
+                        type: boolean
+                      storage:
+                        $ref: '#/definitions/com.github.kserve.kserve.pkg.apis.serving.v1beta1.ModelStorageSpec'
+                      storageUri:
+                        type: string
+                      terminationMessagePath:
+                        type: string
+                      terminationMessagePolicy:
+                        type: string
+                      tty:
+                        type: boolean
+                      type:
+                        type: string
+                      volumeDevices:
+                        items:
+                          $ref: '#/definitions/io.k8s.api.core.v1.VolumeDevice'
+                        type: array
+                        x-kubernetes-list-map-keys:
+                        - devicePath
+                        x-kubernetes-list-type: map
+                      volumeMounts:
+                        items:
+                          $ref: '#/definitions/io.k8s.api.core.v1.VolumeMount'
+                        type: array
+                        x-kubernetes-list-map-keys:
+                        - mountPath
+                        x-kubernetes-list-type: map
+                      workingDir:
+                        type: string
+                    required:
+                    - name
+                    - type
+                    type: object
+                  autoScaling:
+                    $ref: '#/definitions/com.github.kserve.kserve.pkg.apis.serving.v1beta1.AutoScalingSpec'
+                  automountServiceAccountToken:
+                    type: boolean
+                  batcher:
+                    $ref: '#/definitions/com.github.kserve.kserve.pkg.apis.serving.v1beta1.Batcher'
+                  canaryTrafficPercent:
+                    format: int64
+                    type: integer
+                  containerConcurrency:
+                    format: int64
+                    type: integer
+                  containers:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.Container'
+                    type: array
+                  deploymentStrategy:
+                    $ref: '#/definitions/io.k8s.api.apps.v1.DeploymentStrategy'
+                  dnsConfig:
+                    $ref: '#/definitions/io.k8s.api.core.v1.PodDNSConfig'
+                  dnsPolicy:
+                    type: string
+                  enableServiceLinks:
+                    type: boolean
+                  ephemeralContainers:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.EphemeralContainer'
+                    type: array
+                  hostAliases:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.HostAlias'
+                    type: array
+                  hostIPC:
+                    type: boolean
+                  hostNetwork:
+                    type: boolean
+                  hostPID:
+                    type: boolean
+                  hostUsers:
+                    type: boolean
+                  hostname:
+                    type: string
+                  hostnameOverride:
+                    type: string
+                  imagePullSecrets:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.LocalObjectReference'
+                    type: array
+                  initContainers:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.Container'
+                    type: array
+                  labels:
+                    additionalProperties:
+                      type: string
+                    type: object
+                  logger:
+                    $ref: '#/definitions/com.github.kserve.kserve.pkg.apis.serving.v1beta1.LoggerSpec'
+                  maxReplicas:
+                    format: int32
+                    type: integer
+                  minReplicas:
+                    format: int32
+                    type: integer
+                  nodeName:
+                    type: string
+                  nodeSelector:
+                    additionalProperties:
+                      type: string
+                    type: object
+                    x-kubernetes-map-type: atomic
+                  os:
+                    properties:
+                      name:
+                        type: string
+                    required:
+                    - name
+                    type: object
+                  overhead:
+                    $ref: '#/definitions/io.k8s.api.core.v1.ResourceList'
+                  preemptionPolicy:
+                    type: string
+                  priority:
+                    format: int32
+                    type: integer
+                  priorityClassName:
+                    type: string
+                  readinessGates:
+                    items:
+                      properties:
+                        conditionType:
+                          type: string
+                      required:
+                      - conditionType
+                      type: object
+                    type: array
+                  resourceClaims:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.PodResourceClaim'
+                    type: array
+                    x-kubernetes-list-map-keys:
+                    - name
+                    x-kubernetes-list-type: map
+                  resources:
+                    $ref: '#/definitions/io.k8s.api.core.v1.ResourceRequirements'
+                  restartPolicy:
+                    type: string
+                  runtimeClassName:
+                    type: string
+                  scaleMetric:
+                    enum:
+                    - cpu
+                    - memory
+                    - concurrency
+                    - rps
+                    type: string
+                  scaleMetricType:
+                    enum:
+                    - Utilization
+                    - Value
+                    - AverageValue
+                    type: string
+                  scaleTarget:
+                    format: int32
+                    type: integer
+                  schedulerName:
+                    type: string
+                  schedulingGates:
+                    items:
+                      properties:
+                        name:
+                          type: string
+                      required:
+                      - name
+                      type: object
+                    type: array
+                    x-kubernetes-list-map-keys:
+                    - name
+                    x-kubernetes-list-type: map
+                  schedulingGroup:
+                    properties:
+                      podGroupName:
+                        type: string
+                    type: object
+                  securityContext:
+                    $ref: '#/definitions/io.k8s.api.core.v1.PodSecurityContext'
+                  serviceAccount:
+                    type: string
+                  serviceAccountName:
+                    type: string
+                  setHostnameAsFQDN:
+                    type: boolean
+                  shareProcessNamespace:
+                    type: boolean
+                  storageUris:
+                    items:
+                      properties:
+                        mountPath:
+                          default: /mnt/models
+                          maxLength: 255
+                          pattern: ^/.*
+                          type: string
+                        uri:
+                          minLength: 1
+                          type: string
+                      required:
+                      - uri
+                      type: object
+                    minItems: 1
+                    type: array
+                    x-kubernetes-list-type: atomic
+                  subdomain:
+                    type: string
+                  terminationGracePeriodSeconds:
+                    format: int64
+                    type: integer
+                  timeout:
+                    format: int64
+                    type: integer
+                  tolerations:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.Toleration'
+                    type: array
+                  topologySpreadConstraints:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.TopologySpreadConstraint'
+                    type: array
+                    x-kubernetes-list-map-keys:
+                    - topologyKey
+                    - whenUnsatisfiable
+                    x-kubernetes-list-type: map
+                  volumes:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.Volume'
+                    type: array
+                type: object
+              predictor:
+                $ref: '#/definitions/com.github.kserve.kserve.pkg.apis.serving.v1beta1.PredictorSpec'
+              tracing:
+                properties:
+                  exporter:
+                    type: string
+                  exporterEndpoint:
+                    type: string
+                  sampler:
+                    type: string
+                  samplerArg:
+                    type: string
+                type: object
+              transformer:
+                properties:
+                  activeDeadlineSeconds:
+                    format: int64
+                    type: integer
+                  affinity:
+                    $ref: '#/definitions/io.k8s.api.core.v1.Affinity'
+                  annotations:
+                    additionalProperties:
+                      type: string
+                    type: object
+                  autoScaling:
+                    $ref: '#/definitions/com.github.kserve.kserve.pkg.apis.serving.v1beta1.AutoScalingSpec'
+                  automountServiceAccountToken:
+                    type: boolean
+                  batcher:
+                    $ref: '#/definitions/com.github.kserve.kserve.pkg.apis.serving.v1beta1.Batcher'
+                  canaryTrafficPercent:
+                    format: int64
+                    type: integer
+                  containerConcurrency:
+                    format: int64
+                    type: integer
+                  containers:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.Container'
+                    type: array
+                  deploymentStrategy:
+                    $ref: '#/definitions/io.k8s.api.apps.v1.DeploymentStrategy'
+                  dnsConfig:
+                    $ref: '#/definitions/io.k8s.api.core.v1.PodDNSConfig'
+                  dnsPolicy:
+                    type: string
+                  enableServiceLinks:
+                    type: boolean
+                  ephemeralContainers:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.EphemeralContainer'
+                    type: array
+                  hostAliases:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.HostAlias'
+                    type: array
+                  hostIPC:
+                    type: boolean
+                  hostNetwork:
+                    type: boolean
+                  hostPID:
+                    type: boolean
+                  hostUsers:
+                    type: boolean
+                  hostname:
+                    type: string
+                  hostnameOverride:
+                    type: string
+                  imagePullSecrets:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.LocalObjectReference'
+                    type: array
+                  initContainers:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.Container'
+                    type: array
+                  labels:
+                    additionalProperties:
+                      type: string
+                    type: object
+                  logger:
+                    $ref: '#/definitions/com.github.kserve.kserve.pkg.apis.serving.v1beta1.LoggerSpec'
+                  maxReplicas:
+                    format: int32
+                    type: integer
+                  minReplicas:
+                    format: int32
+                    type: integer
+                  nodeName:
+                    type: string
+                  nodeSelector:
+                    additionalProperties:
+                      type: string
+                    type: object
+                    x-kubernetes-map-type: atomic
+                  os:
+                    properties:
+                      name:
+                        type: string
+                    required:
+                    - name
+                    type: object
+                  overhead:
+                    $ref: '#/definitions/io.k8s.api.core.v1.ResourceList'
+                  preemptionPolicy:
+                    type: string
+                  priority:
+                    format: int32
+                    type: integer
+                  priorityClassName:
+                    type: string
+                  readinessGates:
+                    items:
+                      properties:
+                        conditionType:
+                          type: string
+                      required:
+                      - conditionType
+                      type: object
+                    type: array
+                  resourceClaims:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.PodResourceClaim'
+                    type: array
+                    x-kubernetes-list-map-keys:
+                    - name
+                    x-kubernetes-list-type: map
+                  resources:
+                    $ref: '#/definitions/io.k8s.api.core.v1.ResourceRequirements'
+                  restartPolicy:
+                    type: string
+                  runtimeClassName:
+                    type: string
+                  scaleMetric:
+                    enum:
+                    - cpu
+                    - memory
+                    - concurrency
+                    - rps
+                    type: string
+                  scaleMetricType:
+                    enum:
+                    - Utilization
+                    - Value
+                    - AverageValue
+                    type: string
+                  scaleTarget:
+                    format: int32
+                    type: integer
+                  schedulerName:
+                    type: string
+                  schedulingGates:
+                    items:
+                      properties:
+                        name:
+                          type: string
+                      required:
+                      - name
+                      type: object
+                    type: array
+                    x-kubernetes-list-map-keys:
+                    - name
+                    x-kubernetes-list-type: map
+                  schedulingGroup:
+                    properties:
+                      podGroupName:
+                        type: string
+                    type: object
+                  securityContext:
+                    $ref: '#/definitions/io.k8s.api.core.v1.PodSecurityContext'
+                  serviceAccount:
+                    type: string
+                  serviceAccountName:
+                    type: string
+                  setHostnameAsFQDN:
+                    type: boolean
+                  shareProcessNamespace:
+                    type: boolean
+                  storageUris:
+                    items:
+                      properties:
+                        mountPath:
+                          default: /mnt/models
+                          maxLength: 255
+                          pattern: ^/.*
+                          type: string
+                        uri:
+                          minLength: 1
+                          type: string
+                      required:
+                      - uri
+                      type: object
+                    minItems: 1
+                    type: array
+                    x-kubernetes-list-type: atomic
+                  subdomain:
+                    type: string
+                  terminationGracePeriodSeconds:
+                    format: int64
+                    type: integer
+                  timeout:
+                    format: int64
+                    type: integer
+                  tolerations:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.Toleration'
+                    type: array
+                  topologySpreadConstraints:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.TopologySpreadConstraint'
+                    type: array
+                    x-kubernetes-list-map-keys:
+                    - topologyKey
+                    - whenUnsatisfiable
+                    x-kubernetes-list-type: map
+                  volumes:
+                    items:
+                      $ref: '#/definitions/io.k8s.api.core.v1.Volume'
+                    type: array
+                type: object
+            required:
+            - predictor
+            type: object
+          status:
+            properties:
+              address:
+                $ref: '#/definitions/dev.knative.pkg.apis.duck.v1.Addressable'
+              annotations:
+                additionalProperties:
+                  type: string
+                type: object
+              canaryStatuses:
+                items:
+                  properties:
+                    modelStatus:
+                      $ref: '#/definitions/com.github.kserve.kserve.pkg.apis.serving.v1beta1.ModelStatus'
+                    name:
+                      type: string
+                    ready:
+                      type: boolean
+                    trafficPercent:
+                      format: int32
+                      type: integer
+                  required:
+                  - name
+                  - ready
+                  - trafficPercent
+                  type: object
+                type: array
+                x-kubernetes-list-type: atomic
+              clusterServingRuntimeName:
+                type: string
+              components:
+                additionalProperties:
+                  properties:
+                    address:
+                      $ref: '#/definitions/dev.knative.pkg.apis.duck.v1.Addressable'
+                    grpcUrl:
+                      type: string
+                    latestCreatedRevision:
+                      type: string
+                    latestReadyRevision:
+                      type: string
+                    latestRolledoutRevision:
+                      type: string
+                    previousRolledoutRevision:
+                      type: string
+                    restUrl:
+                      type: string
+                    traffic:
+                      items:
+                        properties:
+                          configurationName:
+                            type: string
+                          latestRevision:
+                            type: boolean
+                          percent:
+                            format: int64
+                            type: integer
+                          revisionName:
+                            type: string
+                          tag:
+                            type: string
+                          url:
+                            type: string
+                        type: object
+                      type: array
+                    url:
+                      type: string
+                  type: object
+                type: object
+              conditions:
+                items:
+                  properties:
+                    lastTransitionTime:
+                      type: string
+                    message:
+                      type: string
+                    reason:
+                      type: string
+                    severity:
+                      type: string
+                    status:
+                      type: string
+                    type:
+                      type: string
+                  required:
+                  - status
+                  - type
+                  type: object
+                type: array
+              deploymentMode:
+                type: string
+              modelStatus:
+                $ref: '#/definitions/com.github.kserve.kserve.pkg.apis.serving.v1beta1.ModelStatus'
+              observedGeneration:
+                format: int64
+                type: integer
+              servingRuntimeName:
+                type: string
+              url:
+                type: string
+            type: object
+            x-kubernetes-preserve-unknown-fields: true
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}
