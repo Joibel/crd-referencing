@@ -11,9 +11,9 @@ refer to it with `$ref`. It contains:
 - 267 CRDs from 25 projects, generated with and without references
 - the scripts to reproduce and check the numbers
 
-**This is an experiment.** No released Kubernetes accepts these CRDs: the API
-server rejects `$ref` and `definitions` in CRD schemas. The projects listed here
-are test data, and have not endorsed this work.
+This is an experiment. No released Kubernetes accepts these CRDs, because the API
+server rejects `$ref` and `definitions` in CRD schemas. I used the projects
+listed here as test data, and they have not endorsed this work.
 
 ## Results
 
@@ -58,8 +58,8 @@ Sizes are in KB (1,000 bytes) of protobuf.
 - [results.csv](results.csv) has YAML, JSON and protobuf sizes, schema node counts and reference counts.
 - [baseline-check.csv](baseline-check.csv) compares each baseline with the CRD committed in the project's repository.
 
-The `with-descriptions` rows in `results.csv` are for the projects that strip
-descriptions with `maxDescLen=0`. They show the sizes with descriptions kept.
+Some projects strip descriptions with `maxDescLen=0`. The `with-descriptions`
+rows in `results.csv` show what their sizes would be with descriptions kept.
 
 ## How a reference works
 
@@ -78,21 +78,25 @@ openAPIV3Schema:
 ```
 
 - A reference can only point to `definitions` at the root of the same version's schema. There are no references to other CRDs, files or URLs.
-- Fields beside a `$ref` replace the same field of the definition. Fields that give a schema its structure (`type`, `properties`, `items`, `allOf` and similar) are not allowed there. In practice about 99% of references have nothing beside them, or only a `description`.
+- Fields beside a `$ref` replace the same field of the definition. Fields that give a schema its structure (`type`, `properties`, `items`, `allOf` and similar) are not allowed there. About 99% of the references generated here have nothing beside them, or only a `description`.
 - Reference cycles are an error.
 
-The generator only emits a reference where expanding it gives back exactly the
-schema that controller-gen produces today, and only moves a type into
-`definitions` where that makes the CRD smaller. `cmd/crdsize` checks the first
-point again with its own, separate expander: see the `lossless` column.
+[RULES.md](RULES.md) has the full rules, including what the API server would do and
+what is not decided yet.
+
+The generator only emits a reference if expanding it gives back exactly the
+schema that controller-gen produces today. It leaves a type inline unless moving
+it into `definitions` makes the CRD smaller. `cmd/crdsize` has its own expander
+and checks that every CRD expands to the original. The result is in the
+`lossless` column of `results.csv`.
 
 ## Limits of these measurements
 
-- They cover the size of the CRD object. An API server that expands references when it loads a CRD would hold the same schema in memory as it does now.
-- They cover the generated schema, before any changes a project makes afterwards.
-- Every project was run with this version of controller-gen, not the version it pins.
-- KubeVirt's baselines have not been compared with what it ships, because it builds its CRDs at run time.
-- References only remove repetition inside one CRD. A type that is used once in each of several CRDs is still repeated.
+- I measured the size of the CRD object, not API server memory. An API server that expands references when it loads a CRD would hold the same schema in memory as it does now.
+- The sizes are for controller-gen's output, before any changes a project makes afterwards.
+- I ran every project with this version of controller-gen, not the version it pins.
+- I haven't compared KubeVirt's baselines with what it ships, because it builds its CRDs at run time.
+- References only remove repetition inside one CRD. If several CRDs each use a type once, every one of them still has its own copy.
 
 ## Reproducing
 
@@ -103,9 +107,9 @@ You need Go, git and bash.
 ./run.sh /tmp/src /tmp/out velero   # prints the same columns as results.csv
 ```
 
-Sizes will be about 36 bytes per CRD smaller than in `results.csv`, with and
+Expect each CRD to be about 36 bytes smaller than in `results.csv`, with or
 without references. controller-gen records its own version in an annotation, and
-the version string was longer in the build used here.
+my build had a longer version string.
 
 To use the prototype on your own project:
 
@@ -118,6 +122,7 @@ To use the prototype on your own project:
 
 | Path | Contents |
 |---|---|
+| `RULES.md` | How `$ref` would work in a CRD schema |
 | `controller-tools/` | controller-tools at upstream commit `db957d134f7f`, plus the prototype. The change is in `pkg/crd/localrefs.go` and `pkg/crd/gen.go`. |
 | `crds/<project>/base`, `refs` | CRDs generated with the project's own options, without and with references |
 | `crds/<project>/base-docs`, `refs-docs` | The same with descriptions kept, for projects that strip them |
@@ -131,7 +136,7 @@ To use the prototype on your own project:
 The code here is under the [Apache License 2.0](LICENSE), as is controller-tools.
 
 The files in `crds/` are generated from the source of the projects in
-`projects.tsv`, and stay under those projects' licences. That is Apache 2.0 for
-all of them except `crds/cloud-on-k8s`, which is under the
-[Elastic License 2.0](crds/cloud-on-k8s/LICENSE.txt). The files in each `refs`
-directory are modified: repeated schemas are replaced by references.
+`projects.tsv`, and stay under those projects' licences. `crds/cloud-on-k8s` is
+under the [Elastic License 2.0](crds/cloud-on-k8s/LICENSE.txt), and the rest are
+under Apache 2.0. In each `refs` directory, the prototype has replaced repeated
+schemas with references.
