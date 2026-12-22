@@ -81,8 +81,7 @@ openAPIV3Schema:
 - Fields beside a `$ref` replace the same field of the definition. Fields that give a schema its structure (`type`, `properties`, `items`, `allOf` and similar) are not allowed there. About 99% of the references generated here have nothing beside them, or only a `description`.
 - Reference cycles are an error.
 
-[RULES.md](RULES.md) has the full rules, including what the API server would do and
-what is not decided yet.
+[RULES.md](RULES.md) has the full rules, including what the API server would do.
 
 The generator only emits a reference if expanding it gives back exactly the
 schema that controller-gen produces today. It leaves a type inline unless moving
