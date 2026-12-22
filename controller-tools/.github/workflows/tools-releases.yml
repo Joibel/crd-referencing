@@ -1,0 +1,60 @@
+name: Package controller-runtime envtest
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'hack/envtest/_matrix/*.yaml'
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  build-and-push:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # tag=v7.0.1
+      - name: Get changed files
+        id: changed-files
+        uses: tj-actions/changed-files@9426d40962ed5378910ee2e21d5f8c6fcbf2dd96 # tag=v47.0.6
+        with:
+          files: |
+            hack/envtest/_matrix/*.yaml
+      - name: Setup package release version
+        id: release-version
+        run: |
+            if [[ ${{ steps.changed-files.outputs.all_changed_files_count }} != 1 ]]; then
+              echo "One Kubernetes patch version files should be changed for a release, found ${{ steps.changed-files.outputs.all_changed_files_count }}"
+              exit 1
+            fi
+
+            for changed_file in ${{ steps.changed-files.outputs.all_changed_files }}; do
+              export KUBERNETES_VERSION=$(echo "${changed_file}" | grep -oP '(?<=/)[^/]+(?=\.yaml)')
+              echo "KUBERNETES_VERSION=$KUBERNETES_VERSION" >> $GITHUB_ENV
+            done
+      - name: Build packages
+        run: |
+          make release-envtest KUBERNETES_VERSION=${{ env.KUBERNETES_VERSION }}
+      - name: Release
+        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # tag=v3.0.4
+        with:
+          tag_name: envtest-${{ env.KUBERNETES_VERSION }}
+          draft: false
+          make_latest: false
+          files: |
+            out/envtest-*.tar.gz
+            out/envtest-*.tar.gz.sha512
+          fail_on_unmatched_files: true
+      - name: Create Pull Request
+        uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # tag=v8.1.3
+        with:
+          commit-message: Promote envtest release for Kubernetes ${{ env.KUBERNETES_VERSION }}
+          title: ":seedling: Promotion of envtest release for Kubernetes ${{ env.KUBERNETES_VERSION }}"
+          body: |
+            This PR promotes the envtest release for Kubernetes ${{ env.KUBERNETES_VERSION }}.
+          branch: promote-envtest-${{ env.KUBERNETES_VERSION }}
+          add-paths: |
+            envtest-releases.yaml
